@@ -1,0 +1,13 @@
+Company:              United Group
+ASNs:                 0
+Network ranges:       0
+Free-source domains:  0
+Paid-source domains:  0
+Candidate roots:      0
+Verified (PASS):      0
+Unverified:           0
+Verified ranges:      0
+Live IPs:             0
+Output dir:           /run/media/rishan/D0/BUG-BOUNTY/EMON/company-discovery-united-group
+
+PASS is a heuristic, not proof of ownership. Review by hand.

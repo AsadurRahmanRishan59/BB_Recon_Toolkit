@@ -1,0 +1,8 @@
+domain	whois	tls	asn	verdict	evidence
+aegeanair.com	no	yes	no	PARTIAL	tls;
+aegeanhub.com	no	no	no	FAIL	none
+aegeanonair.com	no	no	no	FAIL	none
+aegeanwifi.com	no	no	no	FAIL	none
+kontastousneous.gr	no	no	no	FAIL	none
+milesbonus.com	no	no	no	FAIL	none
+olympicair.com	yes	yes	no	PASS	whois;tls;

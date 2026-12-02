@@ -1,0 +1,111 @@
+
+===== 01-company-asset-discovery.sh 1.0.0 run started 2026-12-02 14:41:58 =====
+[14:41:58] loaded header config: /home/rishan/.config/recon/headers.conf
+[14:41:58] custom headers in use (1):
+[14:41:58]   X-HackerOne-Research: dev_break
+[14:41:58] company: Aegean Airlines | output: /run/media/rishan/D0/BUG-BOUNTY/EMON/company-discovery-aegean-airlines | rate: 2/s
+[14:41:58] # ---- Phase: asn ----
+
+===== 01-company-asset-discovery.sh 1.0.0 run started 2026-12-02 14:45:30 =====
+[14:45:30] loaded header config: /home/rishan/.config/recon/headers.conf
+[14:45:30] custom headers: none
+[14:45:30] company: Aegean Airlines | output: /run/media/rishan/D0/BUG-BOUNTY/EMON/company-discovery-aegean-airlines | rate: 2/s
+[14:45:30] # ---- Phase: asn ----
+[14:46:12] asn: 0 ASNs, 0 ranges
+[14:46:12] # ---- Phase: free_sources ----
+[14:46:28] manual (collect and feed back via --from-file):
+[14:46:28]   Google dork: intext:"© Aegean Airlines"
+[14:46:28]   Google dork: intitle:"Aegean Airlines"
+[14:46:28]   Google dork: "Aegean Airlines" "all rights reserved"
+[14:46:28]   Reverse-WHOIS: search a reverse-whois service for "Aegean Airlines"
+[14:46:28] free_sources: 29 domains from crt.sh
+[14:46:28] # ---- Phase: paid_sources ----
+[14:46:28] [!] SecurityTrails skipped (SECURITYTRAILS_API_KEY unset or curl/jq missing)
+[14:46:28] [!] Shodan skipped (SHODAN_API_KEY unset or curl/jq missing)
+[14:46:28] [!] Censys skipped (CENSYS_API_ID/SECRET unset or curl/jq missing)
+[14:46:28] [!] GitHub skipped (GITHUB_TOKEN unset or curl missing)
+[14:46:28] paid_sources: 0 candidate domains
+[14:46:28] # ---- Phase: consolidate ----
+[14:46:29] consolidate: 7 candidate root domains
+[14:46:29] # ---- Phase: verify_owner (E1: WHOIS/DNS/TLS to candidates) ----
+[14:47:30] verify_owner: 1 PASS, 6 unverified, 0 verified ranges
+[14:47:30] NOTE: PASS is a heuristic, not proof of ownership. Review by hand before using as scope.
+[14:47:30] # ---- Phase: ip_recon (E2: probes of VERIFIED ranges only) ----
+[14:47:30] [!] no verified ranges; skipping ip_recon
+[14:47:30] # ---- Phase: summary ----
+[14:47:30] Company:              Aegean Airlines
+[14:47:30] ASNs:                 0
+[14:47:30] Network ranges:       0
+[14:47:30] Free-source domains:  29
+[14:47:30] Paid-source domains:  0
+[14:47:30] Candidate roots:      7
+[14:47:30] Verified (PASS):      1
+[14:47:30] Unverified:           6
+[14:47:30] Verified ranges:      0
+[14:47:30] Live IPs:             0
+[14:47:30] Output dir:           /run/media/rishan/D0/BUG-BOUNTY/EMON/company-discovery-aegean-airlines
+[14:47:30] 
+[14:47:30] PASS is a heuristic, not proof of ownership. Review by hand.
+
+===== 01-company-asset-discovery.sh 1.0.0 run started 2026-12-02 15:34:22 =====
+[15:34:22] loaded header config: /home/rishan/.config/recon/headers.conf
+[15:34:22] custom headers: none
+[15:34:22] company: Aegean Airlines | output: /run/media/rishan/D0/BUG-BOUNTY/EMON/company-discovery-aegean-airlines | rate: 2/s
+[15:34:22] # ---- Phase: asn ----
+[15:34:50] asn: 0 ASNs, 0 ranges
+[15:34:50] # ---- Phase: summary ----
+[15:34:50] Company:              Aegean Airlines
+[15:34:50] ASNs:                 0
+[15:34:50] Network ranges:       0
+[15:34:50] Free-source domains:  29
+[15:34:50] Paid-source domains:  0
+[15:34:50] Candidate roots:      7
+[15:34:50] Verified (PASS):      1
+[15:34:50] Unverified:           6
+[15:34:50] Verified ranges:      0
+[15:34:50] Live IPs:             0
+[15:34:50] Output dir:           /run/media/rishan/D0/BUG-BOUNTY/EMON/company-discovery-aegean-airlines
+[15:34:50] 
+[15:34:50] PASS is a heuristic, not proof of ownership. Review by hand.
+
+===== 01-company-asset-discovery.sh 1.0.0 run started 2026-12-02 16:50:34 =====
+[16:50:34] loaded header config: /home/rishan/.config/recon/headers.conf
+[16:50:34] custom headers: none
+[16:50:34] company: Aegean Airlines | output: /run/media/rishan/D0/BUG-BOUNTY/EMON/company-discovery-aegean-airlines | rate: 2/s
+[16:50:34] # ---- Phase: asn ----
+[16:51:01] asn: 0 ASNs, 0 ranges
+[16:51:01] # ---- Phase: free_sources ----
+[16:51:17] manual (collect and feed back via --from-file):
+[16:51:17]   Google dork: intext:"© Aegean Airlines"
+[16:51:17]   Google dork: intitle:"Aegean Airlines"
+[16:51:17]   Google dork: "Aegean Airlines" "all rights reserved"
+[16:51:17]   Reverse-WHOIS: search a reverse-whois service for "Aegean Airlines"
+[16:51:17] free_sources: 29 domains from crt.sh
+[16:51:17] # ---- Phase: paid_sources ----
+[16:51:17] [!] SecurityTrails skipped (SECURITYTRAILS_API_KEY unset or curl/jq missing)
+[16:51:17] [!] Shodan skipped (SHODAN_API_KEY unset or curl/jq missing)
+[16:51:17] [!] Censys skipped (CENSYS_API_ID/SECRET unset or curl/jq missing)
+[16:51:17] [!] GitHub skipped (GITHUB_TOKEN unset or curl missing)
+[16:51:17] paid_sources: 0 candidate domains
+[16:51:17] # ---- Phase: consolidate ----
+[16:51:18] consolidate: 7 candidate root domains
+[16:51:18] # ---- Phase: verify_owner (E1: WHOIS/DNS/TLS to candidates) ----
+fgets: Connection reset by peer
+[16:52:18] verify_owner: 1 PASS, 6 unverified, 0 verified ranges
+[16:52:18] NOTE: PASS is a heuristic, not proof of ownership. Review by hand before using as scope.
+[16:52:18] # ---- Phase: ip_recon (E2: probes of VERIFIED ranges only) ----
+[16:52:18] [!] no verified ranges; skipping ip_recon
+[16:52:18] # ---- Phase: summary ----
+[16:52:18] Company:              Aegean Airlines
+[16:52:18] ASNs:                 0
+[16:52:18] Network ranges:       0
+[16:52:18] Free-source domains:  29
+[16:52:18] Paid-source domains:  0
+[16:52:18] Candidate roots:      7
+[16:52:18] Verified (PASS):      1
+[16:52:18] Unverified:           6
+[16:52:18] Verified ranges:      0
+[16:52:18] Live IPs:             0
+[16:52:18] Output dir:           /run/media/rishan/D0/BUG-BOUNTY/EMON/company-discovery-aegean-airlines
+[16:52:18] 
+[16:52:18] PASS is a heuristic, not proof of ownership. Review by hand.

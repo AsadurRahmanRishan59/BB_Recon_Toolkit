@@ -38,7 +38,7 @@ IP_MAX=4096
 PHASES=(asn free_sources paid_sources consolidate verify_owner ip_recon summary)
 
 SUFFIX_SET="inc ltd llc corp corporation co us usa group holdings"
-GENERIC_SET="airlines airline airways global international services solutions technologies systems bank financial online digital media network networks partners company limited america american united national"
+GENERIC_SET="foundation university institute association society committee council trust charity research fund project academy school college hospital medical press journal magazine studio design software data labs airlines airline airways global international services solutions technologies systems bank financial online digital media network networks partners company limited america american united national"
 
 HARD_FAIL=0
 
@@ -130,19 +130,51 @@ cidr_for_ip() {
   return 1
 }
 
+# dedupe_cidrs: stdin = one CIDR per line (extra tab columns are ignored).
+# stdout = IPv4 CIDRs with nested/duplicate blocks removed, sorted.
+# CIDR blocks either nest or are disjoint, so after sorting by start
+# (ascending) and end (descending), a block whose start is <= the highest
+# end seen so far lies inside an earlier block and is dropped.
+# IPv6 lines are skipped (the toolkit's math is IPv4-only).
+dedupe_cidrs() {
+  local cidr lo hi pfx
+  while IFS=$'\t ' read -r cidr _; do
+    [ -n "$cidr" ] || continue
+    case "$cidr" in *:*) continue ;; esac
+    read -r lo hi < <(cidr_bounds "$cidr") 2>/dev/null || continue
+    pfx="${cidr#*/}"
+    printf '%s %s %s/%s\n' "$lo" "$hi" "$(int2ip "$lo")" "$pfx"
+  done | LC_ALL=C sort -k1,1n -k2,2nr -u | awk 'BEGIN{m=-1} $1>m {print $3; m=$2}'
+}
+
 # =====================================================================
 # Wrapper (§5.0.10): run_asn_org <company> -> TSV AS<n>\t<org>\t<cidr|->
 # =====================================================================
 run_asn_org() {
   local company="$1" got=0
-  if have amass; then
-    amass intel -org "$company" 2>>"$LOG_FILE" | while IFS= read -r line; do
-      # amass intel -org prints "ASxxxx, Org Name"
-      local asn org
-      asn=$(printf '%s' "$line" | grep -oE 'AS[0-9]+' | head -1)
-      org=$(printf '%s' "$line" | sed -E 's/^AS[0-9]+[,[:space:]]+//')
-      [ -n "$asn" ] && printf '%s\t%s\t-\n' "$asn" "$org"
-    done
+    if have amass; then
+    amass intel -org "$company" 2>>"$LOG_FILE" | awk '
+      /^ASN:[[:space:]]*[0-9]+/ {
+        # v4: "ASN: 14907 - WIKIMEDIA - Wikimedia Foundation Inc."
+        asn = "AS" $2
+        org = $0
+        sub(/^ASN:[[:space:]]*[0-9]+[[:space:]]*-[[:space:]]*/, "", org)
+        printf "%s\t%s\t-\n", asn, org
+        next
+      }
+      /^[[:space:]]+[0-9a-fA-F:.]+\/[0-9]+[[:space:]]*$/ {
+        # v4 CIDR line belonging to the last ASN
+        c = $1
+        if (asn != "") printf "%s\t%s\t%s\n", asn, org, c
+        next
+      }
+      /^AS[0-9]+/ {
+        # v3: "AS14907, Org Name"
+        a = $0; sub(/[,[:space:]].*/, "", a)
+        o = $0; sub(/^AS[0-9]+[,[:space:]]+/, "", o)
+        printf "%s\t%s\t-\n", a, o
+      }
+    '
     got=1
   fi
   if have asnmap; then
@@ -229,7 +261,7 @@ phase_asn() {
   local raw; raw=$(mktemp)
   run_asn_org "$COMPANY" > "$raw" 2>>"$LOG_FILE" || true
   # asn_list.txt: AS<n>\t<org>, sorted unique (drop placeholder AS0 rows w/o org)
-  awk -F'\t' 'NF>=2 && $1!="" {print $1"\t"$2}' "$raw" | grep -v '^AS0\t' | usort > "$ASN_LIST" || : > "$ASN_LIST"
+  awk -F'\t' 'NF>=2 && $1!="" && $1!="AS0" {print $1"\t"$2}' "$raw" | usort > "$ASN_LIST" || : > "$ASN_LIST"
   # network_ranges.txt: <cidr>\tAS<n>, sorted unique (only rows with a cidr)
   awk -F'\t' 'NF>=3 && $3!="-" && $3!="" {print $3"\t"$1}' "$raw" | usort > "$NET_RANGES" || : > "$NET_RANGES"
   rm -f "$raw"
@@ -243,12 +275,23 @@ phase_free_sources() {
   if resume_ok free_sources "$FREE_DOMS"; then return 0; fi
   begin_phase free_sources
   : > "$FREE_DOMS"
+  local crt_ok=0
   if have curl && have jq; then
-    local enc; enc=$(printf '%s' "$COMPANY" | sed -E 's/ /+/g')
-    curl -sS --max-time 30 "https://crt.sh/?q=${enc}&output=json" 2>>"$LOG_FILE" \
-      | jq -r '.[] | (.common_name // empty), (.name_value // empty)' 2>/dev/null \
-      | tr ',' '\n' | sed -E 's/^\*\.//; s/^[[:space:]]+//; s/[[:space:]]+$//' \
-      | grep -Ei '^[a-z0-9.-]+\.[a-z]{2,}$' | tr '[:upper:]' '[:lower:]' | usort > "$FREE_DOMS" || true
+    local enc crt try code
+    enc=$(printf '%s' "$COMPANY" | sed -E 's/ /+/g')
+    crt=$(mktemp)
+    for try in 1 2 3; do
+      code=$(curl -sS --max-time 60 -o "$crt" -w '%{http_code}' "https://crt.sh/?q=${enc}&output=json" 2>>"$LOG_FILE") || code=000
+      if [ "$code" = "200" ] && jq -e . "$crt" >/dev/null 2>&1; then crt_ok=1; break; fi
+      warn "crt.sh attempt $try/3 failed (HTTP $code)"
+      [ "$try" -lt 3 ] && sleep $((try * 10))
+    done
+    if [ "$crt_ok" -eq 1 ]; then
+      jq -r '.[] | (.common_name // empty), (.name_value // empty)' "$crt" 2>/dev/null \
+        | tr ',' '\n' | sed -E 's/^\*\.//; s/^[[:space:]]+//; s/[[:space:]]+$//' \
+        | grep -Ei '^[a-z0-9.-]+\.[a-z]{2,}$' | tr '[:upper:]' '[:lower:]' | usort > "$FREE_DOMS" || true
+    fi
+    rm -f "$crt"
     rate_sleep "$RATE"
   else
     warn "crt.sh skipped (needs curl + jq)"
@@ -259,8 +302,12 @@ phase_free_sources() {
   say "  Google dork: intitle:\"$COMPANY\""
   say "  Google dork: \"$COMPANY\" \"all rights reserved\""
   say "  Reverse-WHOIS: search a reverse-whois service for \"$COMPANY\""
-  log "free_sources: $(count_lines "$FREE_DOMS") domains from crt.sh"
-  mark_done free_sources
+  if [ "$crt_ok" -eq 1 ]; then
+    log "free_sources: $(count_lines "$FREE_DOMS") domains from crt.sh"
+    mark_done free_sources
+  else
+    warn "crt.sh unavailable: 0 domains here does NOT mean none exist. Phase NOT marked done; re-run later."
+  fi
 }
 
 phase_paid_sources() {
@@ -301,7 +348,7 @@ phase_paid_sources() {
     rate_sleep "$RATE"
   else warn "GitHub skipped (GITHUB_TOKEN unset or curl missing)"; fi
 
-  sed -E 's/^\*\.//; s/\.$//' "$tmp" | tr '[:upper:]' '[:lower:]' | grep -Ei '^[a-z0-9.-]+\.[a-z]{2,}$' | usort > "$PAID_DOMS" || : > "$PAID_DOMS"
+  sed -E 's/^\*\.//; s/\.$//' "$tmp" | tr '[:upper:]' '[:lower:]' | grep -Ei '^[a-z0-9.-]+\.[a-z]{2,}$' | grep -Eiv '\.(txt|md|png|jpe?g|gif|svg|ico|asp|aspx|php|html?|js|css|json|xml|ya?ml|adoc|pdf|csv|log|rst|toml|lock)$' | grep -Eiv '(^|\.)(github\.com|githubusercontent\.com|githubassets\.com|github\.io)$' | usort > "$PAID_DOMS" || : > "$PAID_DOMS"
   rm -f "$tmp"
   log "paid_sources: $(count_lines "$PAID_DOMS") candidate domains"
   mark_done paid_sources
@@ -405,27 +452,32 @@ phase_ip_recon() {
   if [ ! -s "$VERIFIED_RANGES" ]; then warn "no verified ranges; skipping ip_recon"; return 0; fi
   if resume_ok ip_recon "$LIVE_IPS"; then return 0; fi
 
-  # count total IPs in verified ranges
-  local total=0 cidr lo hi
-  while IFS=$'\t' read -r cidr _; do
-    [ -n "$cidr" ] || continue
-    read -r lo hi < <(cidr_bounds "$cidr") 2>/dev/null || continue
+   # Collapse nested/duplicate CIDRs and drop IPv6, so the count is true and
+  # nothing is probed twice.
+  local v6 total=0 cidr lo hi
+  v6=$(awk -F'\t' '$1 ~ /:/' "$VERIFIED_RANGES" | wc -l | tr -d ' ')
+  [ "$v6" -gt 0 ] && warn "ip_recon: ignoring $v6 IPv6 range(s) (IPv4 only)"
+  awk -F'\t' '{print $1}' "$VERIFIED_RANGES" | dedupe_cidrs > "$OUT_DIR/.ranges.tmp"
+  if [ ! -s "$OUT_DIR/.ranges.tmp" ]; then
+    warn "no IPv4 verified ranges; skipping ip_recon"
+    rm -f "$OUT_DIR/.ranges.tmp"; return 0
+  fi
+  while IFS= read -r cidr; do
+    read -r lo hi < <(cidr_bounds "$cidr") || continue
     total=$(( total + (hi - lo + 1) ))
-  done < "$VERIFIED_RANGES"
-  log "verified ranges cover $total IP(s)"
+  done < "$OUT_DIR/.ranges.tmp"
+  log "verified ranges cover $total unique IPv4 address(es) in $(count_lines "$OUT_DIR/.ranges.tmp") block(s)"
   if [ "$total" -gt "$IP_MAX" ]; then
     warn "ip_recon: $total IPs exceeds --ip-max $IP_MAX; raise --ip-max or narrow ranges (phase hard-fails)"
-    HARD_FAIL=1; return 0
+    HARD_FAIL=1; rm -f "$OUT_DIR/.ranges.tmp"; return 0
   fi
 
   if ! confirm_typed "$total" "Type the IP count ($total) to confirm probing verified ranges:"; then
     warn "ip_recon not confirmed; skipping"
-    return 0
+    rm -f "$OUT_DIR/.ranges.tmp"; return 0
   fi
   begin_phase ip_recon
   HEADERS_ALLOWED=1
-  local -a ranges=()
-  awk -F'\t' '{print $1}' "$VERIFIED_RANGES" > "$OUT_DIR/.ranges.tmp"
 
   : > "$LIVE_IPS"; : > "$IP_HTTP"; : > "$IP_DNS"; : > "$DOMS_FROM_IPS"
   if have nmap; then

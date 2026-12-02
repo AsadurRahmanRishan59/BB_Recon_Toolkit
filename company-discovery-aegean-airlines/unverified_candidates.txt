@@ -1,0 +1,6 @@
+aegeanair.com	PARTIAL
+aegeanhub.com	FAIL
+aegeanonair.com	FAIL
+aegeanwifi.com	FAIL
+kontastousneous.gr	FAIL
+milesbonus.com	FAIL

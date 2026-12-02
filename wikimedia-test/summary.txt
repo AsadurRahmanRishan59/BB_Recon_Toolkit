@@ -1,0 +1,13 @@
+Company:              Wikimedia Foundation
+ASNs:                 1
+Network ranges:       10
+Free-source domains:  54
+Paid-source domains:  30
+Candidate roots:      43
+Verified (PASS):      0
+Unverified:           44
+Verified ranges:      0
+Live IPs:             256
+Output dir:           /run/media/rishan/D0/BUG-BOUNTY/EMON/wikimedia-test
+
+PASS is a heuristic, not proof of ownership. Review by hand.
