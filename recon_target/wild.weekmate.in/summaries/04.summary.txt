@@ -1,0 +1,9 @@
+Target:           weekmate.in
+Scope mode:       regex
+Raw URLs:         1534
+Scoped URLs:      1534
+Discarded:        0
+JS URLs:          77
+Other URLs:       1457
+Verified:         skipped (--verify not passed)
+Target root:      /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in

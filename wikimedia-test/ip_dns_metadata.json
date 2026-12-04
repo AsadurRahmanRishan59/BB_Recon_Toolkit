@@ -1,1 +1,0 @@
-{"host":"185.71.138.141","ttl":3600,"resolver":["208.67.222.222:53","208.67.220.220:53","149.112.112.112:53","9.9.9.9:53","8.8.4.4:53"],"ptr":["no.check.wikimedia-dns.org"],"all":["141.138.71.185.in-addr.arpa.\t3600\tIN\tPTR\tno.check.wikimedia-dns.org."],"status_code":"NOERROR","timestamp":"2026-12-03T01:58:13.207155252+06:00","query-time":"9.584s"}

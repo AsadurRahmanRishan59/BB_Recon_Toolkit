@@ -442,8 +442,9 @@ scope_resolve() {
 }
 
 exclude_match() { # host_or_ip -> 0 if it matches an -x pattern (drop it)
-  local h="$1" p lo hi v re
+  local h="$1" p lo hi v
   for p in ${EXCLUDE_PATTERNS[@]+"${EXCLUDE_PATTERNS[@]}"}; do
+    p="${p,,}"
     case "$p" in
       */*)
         is_ipv4 "$h" || continue
@@ -451,27 +452,28 @@ exclude_match() { # host_or_ip -> 0 if it matches an -x pattern (drop it)
         v=$(ip2int "$h")
         [ "$v" -ge "$lo" ] && [ "$v" -le "$hi" ] && return 0 ;;
       *)
-        if is_ipv4 "$p"; then
-          [ "$h" = "$p" ] && return 0
-        else
-          re=$(glob_to_regex "$(printf '%s' "$p" | tr '[:upper:]' '[:lower:]')")
-          printf '%s' "$h" | grep -Eiq "$re" && return 0
-        fi ;;
+        # Bash glob matching avoids spawning grep once per candidate host.
+        [[ "$h" == $p ]] && return 0 ;;
     esac
   done
   return 1
 }
 
 host_in_scope() { # <host_or_ip> -> 0 if in scope under the active mode, not excluded
-  local h v
-  h=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/^\*\.//; s/\.$//')
+  local h="$1" v
+  # Normalize only a leading wildcard marker and trailing DNS dot.
+  case "$1" in
+    \*.*) h="${1#*.}"; h="${h,,}" ;;
+    *) h="${1,,}" ;;
+  esac
+  h="${h%.}"
   case "$SCOPE_MODE" in
     exact)
       [ -n "${EXACT_SCOPE_SET[$h]:-}" ] || return 1 ;;
     regex)
-      printf '%s' "$h" | grep -Eq "$SCOPE_RE" || return 1
+      [[ "$h" =~ $SCOPE_RE ]] || return 1
       if [ -n "$WILDCARD_RE" ]; then
-        printf '%s' "$h" | grep -Eiq "$WILDCARD_RE" || return 1
+        [[ "$h" =~ $WILDCARD_RE ]] || return 1
       fi ;;
     cidr)
       is_ipv4 "$h" || return 1
@@ -483,22 +485,55 @@ host_in_scope() { # <host_or_ip> -> 0 if in scope under the active mode, not exc
   return 0
 }
 
-url_to_host() { sed -E 's|^[A-Za-z]+://||; s|[/:?#].*$||' | tr '[:upper:]' '[:lower:]'; }
+url_to_host() { # stream of URLs -> bare hostnames; fast path for common HTTP(S) URLs
+  local line rest host
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line//$'\r'/}"
+    [ -n "$line" ] || continue
+    rest="$line"
+    if [[ "$rest" == *://* ]]; then rest="${rest#*://}"; fi
+    rest="${rest#//}"
+    host="${rest%%[/?#]*}"
+    host="${host##*@}"
+    if [[ "$host" == \[*\]* ]]; then
+      host="${host#\[}"; host="${host%%\]*}"
+    else
+      host="${host%%:*}"
+    fi
+    printf '%s\n' "${host,,}"
+  done
+}
 
 scope_filter() { # stdin: bare hostnames -> stdout: in-scope only
   local line h
-  while IFS= read -r line; do
-    [ -n "$line" ] || continue
-    h=$(printf '%s' "$line" | tr '[:upper:]' '[:lower:]' | sed -E 's/^\*\.//; s/\.$//')
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line//$'\r'/}"
+    case "$line" in
+      \*.*) h="${line#*.}"; h="${h,,}" ;;
+      *) h="${line,,}" ;;
+    esac
+    h="${h%.}"
+    [ -n "$h" ] || continue
     host_in_scope "$h" && printf '%s\n' "$h"
   done
 }
 
 url_scope_filter() { # stdin: URLs -> stdout: URLs whose host is in scope
-  local line h
-  while IFS= read -r line; do
+  local line rest authority h
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line//$'\r'/}"
     [ -n "$line" ] || continue
-    h=$(printf '%s' "$line" | url_to_host)
+    rest="$line"
+    if [[ "$rest" == *://* ]]; then rest="${rest#*://}"; fi
+    rest="${rest#//}"
+    authority="${rest%%[/?#]*}"
+    authority="${authority##*@}"
+    if [[ "$authority" == \[*\]* ]]; then
+      h="${authority#\[}"; h="${h%%\]*}"
+    else
+      h="${authority%%:*}"
+    fi
+    h="${h,,}"
     host_in_scope "$h" && printf '%s\n' "$line"
   done
 }

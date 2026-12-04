@@ -1,0 +1,9 @@
+Target:           united.com.bd
+Scope mode:       regex
+Raw URLs:         5241
+Scoped URLs:      5240
+Discarded:        1
+JS URLs:          284
+Other URLs:       4956
+Verified:         skipped (--verify not passed)
+Target root:      /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd

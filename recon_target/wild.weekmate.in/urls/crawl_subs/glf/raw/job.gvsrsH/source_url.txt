@@ -1,0 +1,1 @@
+https://notetaker.weekmate.in/server/auth.js

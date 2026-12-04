@@ -1,0 +1,783 @@
+
+===== 04-archive-url-recon.sh 2.0.0 run started 2026-12-04 17:28:19 =====
+[17:28:19] custom headers: suppressed (--no-headers)
+[17:28:19] Target: weekmate.in | Scope mode: regex | Verify: off | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in
+[17:28:19] # ---- Phase 1: Collect (third-party archives only; no traffic to weekmate.in) ----
+[17:28:19] running: gau --subs --providers wayback,commoncrawl,otx,urlscan
+time="2026-12-04T17:28:19+06:00" level=warning msg="error reading config: Config file /home/rishan/.gau.toml not found, using default config"
+[17:28:45] gau: 0 URLs
+[17:28:45] running: waybackurls
+[17:28:46] waybackurls: 0 URLs
+[17:28:46] running: waymore -i weekmate.in -mode U
+No value for "URLSCAN_API_KEY" in config.yml - consider adding (you can get a FREE api key at urlscan.io)
+Wayback - [ 429 ] Rate limit reached, so waiting for 180 seconds before continuing...
+CommonCrawl - [ ERR ] Connection error for index https://index.commoncrawl.org/CC-MAIN-2026-47-index
+Wayback - [ 429 ] Rate limit reached, so stopping. Links that have already been retrieved will be saved.
+http://asset-tracking.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/mf089kcnbfde3/track-url/ab78970e9hd3e/953d4e2ae050317a25eab97d68e0ee41deb2bd22
+https://email.weekmate.in/latest/index.php/lists/jd463esefr935/unsubscribe/lm3261kphh897/xr0986px71a2f
+http://dev-weekmate-whatsappbot.weekmate.in
+http://dev-weekmatehrms-ai.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/1a23b085007968c439875ee79820b5fac89dce76
+https://email.weekmate.in/latest/index.php/lists/so119d2ygae91/unsubscribe/jh471t2re7261/hr131yk7a6ef5
+http://dev-task.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/mf089kcnbfde3/track-url/ab78970e9hd3e/dca1b68e9abd3e96c00a91e9eaad2fc87b9270ee
+http://weekmatehrms-ai.weekmate.in
+https://weekmate.in/glossary/under-review/
+http://proposal.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/xr0986px71a2f/track-url/lm3261kphh897/5acd4f8628dce46f0a6d629bf3ccfdc1cc1cb4ef
+http://www.weekmate.in
+http://partners.weekmate.in
+http://weekmate-crm-ai.weekmate.in
+https://email.weekmate.in/latest/index.php/lists/yc217tskxt85f/unsubscribe/ca535p8pms879/to031b2zj5436
+https://email.weekmate.in/latest/index.php/campaigns/xr0986px71a2f/track-url/lm3261kphh897/190d04401ba47697ece646e25f3e0b4582c17fe9
+https://email.weekmate.in/latest/index.php/campaigns/aa708cvhoy173/track-url/jm724295jn969/fa9cb30f0e938c5c575b58da3482eac4817f31a2
+https://email.weekmate.in/latest/index.php/campaigns/hr131yk7a6ef5/track-url/jh471t2re7261/a94893583f4a017b0206c23f29e4286518c62d2a
+https://email.weekmate.in/latest/index.php/campaigns/mf089kcnbfde3/track-url/ab78970e9hd3e/8ab63cd531d1e4663d3773e5c97706d949edc50d
+http://dev-taskhub-ai.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/aa708cvhoy173/track-url/jm724295jn969/71df2a5ca0b27b78957427c8d745c4c926c09525
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/33ff8ad0ff642b9086377efda6c51bdfb24f27e1
+http://dev-taskhub-socket.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/mf089kcnbfde3/track-url/ab78970e9hd3e/78dc1ea384dde1694fd3a6bcc93766c1b8e5ecac
+http://crm.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/xb449qqdjye71/track-url/lm3261kphh897/08160664853052ffbf0d87ffd50bddc5527c6caf
+https://email.weekmate.in/latest/index.php/campaigns/xb449qqdjye71/track-url/lm3261kphh897/d834633a6035d4ed5248f7288e05ecdf1c1e40f5
+http://taskhub-socket.weekmate.in
+http://taskhub.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/hr131yk7a6ef5/track-url/jh471t2re7261/7335d249a14e6fab6d814af6eca596c078635429
+https://email.weekmate.in/latest/index.php/campaigns/hr131yk7a6ef5/track-url/jh471t2re7261/4117863404fb8275a0a518a42a040535e00714b3
+https://email.weekmate.in/latest/index.php/lists/vw3172qsmo5c1/unsubscribe/hn240sov3qed6/lg442bmagy83b
+https://email.weekmate.in/latest/index.php/campaigns/mf089kcnbfde3/track-url/ab78970e9hd3e/6afa0389e461ce0509357313b4dcae2bc063d618
+http://dev-app.weekmate.in
+http://dev-superadmin.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/xr0986px71a2f/track-url/lm3261kphh897/27f982b1e8c246e1c8a96ff886066afc2c4bbd98
+http://taskhub-ai.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/xb449qqdjye71/track-url/lm3261kphh897/998b1ef84d8c24ccf47e0bdabffccf7f2b23bd02
+https://email.weekmate.in/latest/index.php/campaigns/lg442bmagy83b/track-url/hn240sov3qed6/cffa46fb9fc2b419418aee5ed75e2a05a3efd789
+https://email.weekmate.in/latest/index.php/campaigns/xr0986px71a2f/track-url/lm3261kphh897/4eff3e5da231ac5d7731cf56c43b700c176c6514
+http://ambit.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/06bbcf3c0b2d1ca0f8c08044846d75e528d21d90
+http://dev-hrms.weekmate.in
+http://dev-crm-socket.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/9143a1162ddd110cad1bdc94be341f4742c82a98
+http://email.weekmate.in
+http://econnect.weekmate.in
+http://app.weekmate.in
+https://weekmate.in/
+https://email.weekmate.in/latest/index.php/campaigns/aa708cvhoy173/track-url/jm724295jn969/f77b94c195c0d1848ac54db15d92ea0eb5256f7b
+http://dev-crm.weekmate.in
+http://econnect-socket.weekmate.in
+http://staging-hrms.weekmate.in
+http://proposal-socket.weekmate.in
+http://pms-socket.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/xb449qqdjye71/track-url/lm3261kphh897/6626538a7cb402ce4337bed98d3b457013fdbed8
+https://email.weekmate.in/latest/index.php/campaigns/aa708cvhoy173/track-url/jm724295jn969/c0ea7272dca076ca2608e1d00b3fe3bff44070b6
+http://superadmin.weekmate.in
+http://leads.weekmate.in
+http://dev-payroll.weekmate.in
+http://imanage.weekmate.in
+http://dev-taskhub.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/xr0986px71a2f/track-url/lm3261kphh897/aad8fd2c46af0e44ed685b0e096d82121f8e6d13
+https://email.weekmate.in/latest/index.php/campaigns/lg442bmagy83b/track-url/hn240sov3qed6/e0e3f41eae2bfea0477586fa3cffc4c55b6755c8
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/982dbdfc88a53dce6404ef86222d096a5eaa2300
+http://todo-socket.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/xb449qqdjye71/track-url/lm3261kphh897/746eff66c93a3dccdf1dc701c1070226fc3fb0dc
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/be88e787ef9c5c7ed924d6e35852941f49fe3907
+https://email.weekmate.in/latest/index.php/campaigns/mf089kcnbfde3/track-url/ab78970e9hd3e/fbf98d1abce3564f5b8896298638431ed67dfbbd
+https://email.weekmate.in/latest/index.php/lists/jd463esefr935/unsubscribe/lm3261kphh897/xb449qqdjye71
+https://email.weekmate.in/latest/index.php/campaigns/xb449qqdjye71/track-url/lm3261kphh897/ab3cce51d14f0a1402ed3d55583158896426de2e
+https://email.weekmate.in/latest/index.php/campaigns/lg442bmagy83b/track-url/hn240sov3qed6/f0e3e8392053c185d9c320730426f740bf5ca13e
+http://dev-solar.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/f9f205e8d69253f3893c5e27e1a218e29fbcfa60
+https://email.weekmate.in/latest/index.php/campaigns/lg442bmagy83b/track-url/hn240sov3qed6/d88ee924a96b60c028ab0507000bc8b5d58db06e
+http://todo.weekmate.in
+http://task-socket.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/aa708cvhoy173/track-url/jm724295jn969/1514eab0cef2e431de58c22b691e722f55cc0897
+https://email.weekmate.in/latest/index.php/campaigns/aa708cvhoy173/track-url/jm724295jn969/adb1772f1d335ea5001a82941373ff37a22d94e4
+http://dev-realestate-crm.weekmate.in
+http://task.weekmate.in
+https://email.weekmate.in/latest/index.php/lists/cc900cygke37e/unsubscribe/jm724295jn969/aa708cvhoy173
+http://hrms.weekmate.in
+http://weekmate.in/
+https://email.weekmate.in/latest/index.php/campaigns/xr0986px71a2f/track-url/lm3261kphh897/007ff90929a5bffe17ca9df348b8c26c34d0d68b
+https://email.weekmate.in/latest/index.php/campaigns/lg442bmagy83b/track-url/hn240sov3qed6/30089acc4b388ea8845a6907d6ab4595777cf2c0
+https://email.weekmate.in/latest/index.php/campaigns/lg442bmagy83b/track-url/hn240sov3qed6/447adbcd8087f663f71b46105785c82b260ebf4c
+http://help.weekmate.in
+http://stage-payroll.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/xr0986px71a2f/track-url/lm3261kphh897/a796c9c663463007972ef449b813ddbbe414e8d1
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/8de8bfaca778349cac8d92d205b719e91c22310b
+https://email.weekmate.in/latest/index.php/campaigns/xr0986px71a2f/track-url/lm3261kphh897/6a3376e50554cf0a27d40c82609c1283df1dead7
+https://email.weekmate.in/latest/index.php/lists/so119d2ygae91/unsubscribe/mt108xyzx923f/wa1835go6g802
+http://notetaker.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/aa708cvhoy173/track-url/jm724295jn969/9f29df2538405af75669df27359313eda090c43c
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/aff1ba7745628823145fd2b329cfbc5ddd342542
+https://email.weekmate.in/latest/index.php/campaigns/xb449qqdjye71/track-url/lm3261kphh897/d9bb3a762f20ed3f83db83d275788b252e37d296
+http://dev-w-crm.weekmate.in
+https://email.weekmate.in/latest/index.php/lists/hp904gz8lq2b7/unsubscribe/ab78970e9hd3e/mf089kcnbfde3
+https://email.weekmate.in/latest/index.php/campaigns/lg442bmagy83b/track-url/hn240sov3qed6/0546b14d2cc334b09a652903ca3f1fc76c3561bc
+https://email.weekmate.in/latest/index.php/campaigns/mf089kcnbfde3/track-url/ab78970e9hd3e/52d7cc427d81cbdd32b009259053977f9d4642b8
+http://payroll.weekmate.in
+http://pms.weekmate.in
+[17:31:54] waymore: 105 URLs
+[17:31:54] collected: 105 unique raw URLs (pre-scope-filter)
+[17:31:54] # ---- Phase 2: Scope filter ----
+[17:31:54] scope filter (regex mode): kept 105 of 105, discarded 0
+[17:31:54] # ---- Phase 3: Split JS vs other URLs ----
+[17:31:54] split: 0 JS URLs, 105 other URLs
+[17:31:54] [=] skipped: verify (pass --verify; this is the only phase that sends requests to weekmate.in)
+[17:31:54] # ---- Phase 5: Summary ----
+[17:31:54] Target:           weekmate.in
+[17:31:54] Scope mode:       regex
+[17:31:54] Raw URLs:         105
+[17:31:54] Scoped URLs:      105
+[17:31:54] Discarded:        0
+[17:31:54] JS URLs:          0
+[17:31:54] Other URLs:       105
+[17:31:54] Verified:         skipped (--verify not passed)
+[17:31:54] Target root:      /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in
+
+===== 04-archive-url-recon.sh 2.0.0 run started 2026-12-04 17:44:37 =====
+[17:44:37] custom headers: suppressed (--no-headers)
+[17:44:37] Target: weekmate.in | Scope mode: regex | Verify: off | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in
+[17:44:37] [=] resuming: collect (output exists)
+[17:44:37] # ---- Phase 1: Collect (third-party archives only; no traffic to weekmate.in) ----
+[17:44:37] [=] resuming: collect (output exists)
+[17:44:37] # ---- Phase 2: Scope filter ----
+[17:44:37] [=] resuming: scope (output exists)
+[17:44:37] # ---- Phase 3: Split JS vs other URLs ----
+[17:44:37] split: 0 JS URLs, 105 other URLs
+[17:44:37] [=] skipped: verify (pass --verify; this is the only phase that sends requests to weekmate.in)
+[17:44:37] # ---- Phase 5: Summary ----
+[17:44:38] Target:           weekmate.in
+[17:44:38] Scope mode:       regex
+[17:44:38] Raw URLs:         105
+[17:44:38] Scoped URLs:      105
+[17:44:38] Discarded:        0
+[17:44:38] JS URLs:          0
+[17:44:38] Other URLs:       105
+[17:44:38] Verified:         skipped (--verify not passed)
+[17:44:38] Target root:      /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in
+
+===== 04-archive-url-recon.sh 2.0.0 run started 2026-12-04 17:44:52 =====
+[17:44:52] custom headers: suppressed (--no-headers)
+[17:44:52] Target: weekmate.in | Scope mode: regex | Verify: off | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in
+[17:44:52] # ---- Phase 1: Collect (third-party archives only; no traffic to weekmate.in) ----
+[17:44:52] running: gau --subs --providers wayback,commoncrawl,otx,urlscan
+time="2026-12-04T17:44:52+06:00" level=warning msg="error reading config: Config file /home/rishan/.gau.toml not found, using default config"
+[17:45:21] gau: 1586 URLs
+[17:45:21] running: waybackurls
+[17:45:26] waybackurls: 1 URLs
+[17:45:26] running: waymore -i weekmate.in -mode U
+No value for "URLSCAN_API_KEY" in config.yml - consider adding (you can get a FREE api key at urlscan.io)
+https://weekmate.in/partners/veltrix-international/
+https://weekmate.in/blog/madhya-pradesh-public-holidays-list-2026/
+http://email.weekmate.in
+https://weekmate.in/glossary/keen-observer/
+https://weekmate.in/blog/karnataka-public-holidays-2026/
+https://hrms.weekmate.in/.well-known/nodeinfo
+https://weekmate.in/blog/50-wage-rule-in-new-labour-codes-impact-on-salary-pf-gratuity/
+https://weekmate.in/blog/weekmate-hrms-vs-bamboohr-which-hr-software-is-right-for-you/
+https://weekmate.in/case-studies/how-a-bpo-firm-streamlined-operations-with-weekmate-taskhub/
+https://weekmate.in/glossary/xclusive-remote-work-monitoring/
+http://pms.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/xr0986px71a2f/track-url/lm3261kphh897/007ff90929a5bffe17ca9df348b8c26c34d0d68b
+https://weekmate.in/glossary/quality-of-hire/
+https://weekmate.in/glossary/probation-period/
+https://weekmate.in/glossary/yield-ratio/
+https://weekmate.in/glossary/ksa-organizations/
+https://weekmate.in/glossary/objectives-and-key-results-okr/
+https://weekmate.in/glossary/universal-account-number-uan/
+https://weekmate.in/blog/choosing-saas-platforms-in-it-operations/
+https://weekmate.in/news-events-sitemap.xml
+https://weekmate.in/glossary/organizational-structure/
+https://weekmate.in/glossary/job-title/
+https://hrms.weekmate.in/.well-known/dnt-policy.txt
+https://weekmate.in/blog/project-management-tools-beyond-task-management/
+https://weekmate.in/glossary/leave-policy/
+https://weekmate.in/glossary/hrms/
+https://weekmate.in/tag/cloud-based-crm-software/
+https://weekmate.in/partners/zinal-v/
+https://weekmate.in/contact-us/
+https://weekmate.in/tag/payroll-management/
+https://weekmate.in/glossary/x-factor-talent-management/
+https://weekmate.in/freetools/salary-calculator/
+https://weekmate.in/glossary/comp-off-compensatory-off/
+http://taskhub-ai.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/xb449qqdjye71/track-url/lm3261kphh897/d834633a6035d4ed5248f7288e05ecdf1c1e40f5
+https://weekmate.in/page-sitemap.xml
+https://weekmate.in/hr-software-in-bangalore/
+https://weekmate.in/news-events/weekmate-hr-elevate-2-0/
+https://weekmate.in/e-connect/
+http://dev-app.weekmate.in
+https://weekmate.in/glossary/gratuity-calculation/
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/f9f205e8d69253f3893c5e27e1a218e29fbcfa60
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/9143a1162ddd110cad1bdc94be341f4742c82a98
+https://hrms.weekmate.in/.well-known/trust.txt
+https://weekmate.in/payroll-software-in-delhi/
+https://weekmate.in/on-boarding/
+https://weekmate.in/blog/telangana-state-holiday-list-2026/
+https://weekmate.in/payroll-software-in-chennai/
+https://weekmate.in/case-studies/scaling-operations-without-sacrificing-alignment/
+https://weekmate.in/glossary/loss-of-pay-lop/
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/be88e787ef9c5c7ed924d6e35852941f49fe3907
+https://weekmate.in/accounting/
+https://weekmate.in/hr-software-static/
+https://hrms.weekmate.in/.well-known/security.txt
+https://hrms.weekmate.in/atom.xml
+https://weekmate.in/blog/modern-hospitality-management-platform-for-seamless-service/
+https://help.weekmate.in/portal/en/kb/articles/how-to-create-a-meeting-from-a-specific-company
+https://weekmate.in/tag/weekmate-e-crm/
+https://weekmate.in/freetools-sitemap.xml
+https://weekmate.in/partners/prajapati-computers/
+https://weekmate.in/blog/andhra-pradesh-holiday-list-2026/
+https://weekmate.in/payroll-software-in-hyderabad/
+https://weekmate.in/glossary/salary-increment/
+https://weekmate.in/tag/best-hr-management-software/
+https://hrms.weekmate.in/app-ads.txt
+https://weekmate.in/blog/weekmate-hrms-vs-pagarbook-workforce-software/
+https://help.weekmate.in/portal/en/kb/crm
+https://email.weekmate.in/latest/index.php/campaigns/aa708cvhoy173/track-url/jm724295jn969/1514eab0cef2e431de58c22b691e722f55cc0897
+https://weekmate.in/blog/why-small-businesses-need-hr-management-software-now-more-than-ever/
+http://dev-w-crm.weekmate.in
+https://weekmate.in/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js
+http://crm.weekmate.in
+https://weekmate.in/glossary/stipend/
+https://weekmate.in/email-marketing-tool/
+https://weekmate.in/glossary/x-company-transition/
+https://weekmate.in/tag/weekmate-taskhub/
+https://email.weekmate.in/latest/index.php/campaigns/xr0986px71a2f/track-url/lm3261kphh897/5acd4f8628dce46f0a6d629bf3ccfdc1cc1cb4ef
+https://weekmate.in/glossary/employee-welfare/
+https://weekmate.in/tag/cloud-based-hrms-software/
+https://weekmate.in/case-studies/compliance-tracking-for-accountants/
+https://weekmate.in/glossary/inclusion/
+https://weekmate.in/case-studies/how-a-kpo-reduced-hr-admin-time-by-70-using-weekmate-hrms/
+https://weekmate.in/glossary/provident-fund/
+https://weekmate.in/robots.txt
+http://hrms.weekmate.in
+https://weekmate.in/glossary/upskilling/
+https://hrms.weekmate.in/.well-known/gpc.json
+https://weekmate.in/glossary/vision-statement/
+https://weekmate.in/glossary/yell-communication/
+http://app.weekmate.in
+https://email.weekmate.in/latest/index.php/campaigns/xr0986px71a2f/track-url/lm3261kphh897/aad8fd2c46af0e44ed685b0e096d82121f8e6d13
+https://weekmate.in/glossary/downsizing/
+https://weekmate.in/blog/best-zoho-crm-alternatives-india/
+http://todo.weekmate.in
+https://email.weekmate.in/latest/index.php/lists/jd463esefr935/unsubscribe/lm3261kphh897/xr0986px71a2f
+https://weekmate.in/glossary/form-16/
+https://weekmate.in/partners/tarun-jain/
+https://weekmate.in/privacy-policy/
+http://help.weekmate.in
+https://weekmate.in/financial/
+https://weekmate.in/case-studies/
+https://weekmate.in/tag/best-payroll-management-software-in-india/
+https://weekmate.in/news-events/weekmate-at-startup-fest-gujarat-season-3-0/
+https://weekmate.in/glossary/retention/
+http://dev-hrms.weekmate.in
+https://email.weekmate.in/latest/index.php/lists/jd463esefr935/unsubscribe/lm3261kphh897/xb449qqdjye71
+http://imanage.weekmate.in
+https://weekmate.in/wp-admin/authorize-application.php
+https://weekmate.in/blog/project-management-challenges-and-solutions/
+https://email.weekmate.in/latest/index.php/campaigns/xb449qqdjye71/track-url/lm3261kphh897/d9bb3a762f20ed3f83db83d275788b252e37d296
+https://weekmate.in/case-studies/contextual-ai-why-it-matters-for-the-future-of-wor/
+https://weekmate.in/glossary/zero-tolerance-policy/
+https://weekmate.in/about-us/
+https://weekmate.in/visitor-management-system/
+https://weekmate.in/glossary/variable-pay/
+https://weekmate.in/sitemap_index.xml
+https://weekmate.in/blog/best-hrms-software-for-manufacturing-companies-in-india/
+https://weekmate.in/blog/hrms-implementation-guide/
+https://hrms.weekmate.in/robots.txt
+https://weekmate.in/glossary/human-resource-accounting-hra/
+https://weekmate.in/blog/kerala-public-holidays-list-2026/
+https://weekmate.in/case-studies/incomenfiling-hr-transformation-with-weekmate-hrms/
+https://weekmate.in/case-studies/boosting-sales-efficiency-with-real-time-goal-tracking/
+https://weekmate.in/blog/weekmate-hrms-vs-greythr-pros-cons-best-fit-for-your-business/
+https://help.weekmate.in/portal/en/kb/articles/how-to-use-the-calendar-and-create-the-meeting
+https://weekmate.in/glossary/form-19/
+https://weekmate.in/partners/ajax-network-solutions/
+https://weekmate.in/blog/punjab-public-holidays-2026/
+https://weekmate.in/glossary/employees-state-insurance-corporation-esic/
+https://weekmate.in/blog/workflow-efficiency-using-project-management-software/
+http://dev-taskhub-socket.weekmate.in
+https://help.weekmate.in/portal/en/kb/articles/how-to-add-new-lead-status
+https://weekmate.in/glossary/internship/
+https://weekmate.in/ecommerce/
+https://weekmate.in/thank-you/
+http://dev-taskhub-ai.weekmate.in
+https://weekmate.in/blog/ai-crm-use-cases/
+https://app.weekmate.in/llms.txt
+https://weekmate.in/blog/weekmate-hrms-vs-factohr-which-hr-software-is-better-for-modern-workforce-management/
+https://weekmate.in/glossary/job-promotion/
+https://hrms.weekmate.in/.well-known/ai-plugin.json
+https://email.weekmate.in/latest/index.php/campaigns/hr131yk7a6ef5/track-url/jh471t2re7261/4117863404fb8275a0a518a42a040535e00714b3
+https://weekmate.in/blog/proof-of-investment-explained-meaning-purpose-importance/
+https://weekmate.in/author/manthan/
+https://weekmate.in/glossary/offer-letter/
+https://weekmate.in/tag/best-team-communication-software/
+https://weekmate.in/blog/hrms-vs-keka/
+https://weekmate.in/category/hide-from-listing/page/2/
+https://weekmate.in/xmlrpc.php?rsd=
+https://email.weekmate.in/latest/index.php/campaigns/xr0986px71a2f/track-url/lm3261kphh897/190d04401ba47697ece646e25f3e0b4582c17fe9
+https://weekmate.in/blog/how-overtime-is-calculated-in-india-step-by-step-explanation/
+https://weekmate.in/hr-software-in-ahmedabad/
+https://weekmate.in/cdn-cgi/l/email-protection
+https://weekmate.in/blog/manufacturing-operations-production-excellence/
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/982dbdfc88a53dce6404ef86222d096a5eaa2300
+https://weekmate.in/blog/cross-team-communication/
+https://weekmate.in/glossary/leave-encashment/
+http://dev-taskhub.weekmate.in
+https://weekmate.in/glossary/employee-induction/
+https://weekmate.in/author-sitemap.xml
+https://weekmate.in/glossary/qualified-domestic-relations-order-qdro/
+https://weekmate.in/blog/how-next-generation-hrms-is-revolutionising-workforce-management-in-manufacturing/
+https://weekmate.in/glossary/diversity-equity-and-inclusion-dei/
+https://weekmate.in/blog/custom-crm-solutions-for-sales-growth/
+https://weekmate.in/partners/amplio-digital/
+https://email.weekmate.in/latest/index.php/campaigns/aa708cvhoy173/track-url/jm724295jn969/adb1772f1d335ea5001a82941373ff37a22d94e4
+https://weekmate.in/case-studies/page/2/
+http://weekmate-crm-ai.weekmate.in
+https://weekmate.in/category/announcements/
+https://weekmate.in/news-events/weekmate-at-fitag-tech-expo-2026/
+https://email.weekmate.in/latest/index.php/campaigns/mf089kcnbfde3/track-url/ab78970e9hd3e/6afa0389e461ce0509357313b4dcae2bc063d618
+https://weekmate.in/freetools/invoice-generator/
+https://weekmate.in/author/tarunbansal/
+http://asset-tracking.weekmate.in
+https://weekmate.in/news-events/weekmate-hr-elevate-1-0/
+https://weekmate.in/tag/employee-productivity-analytics-software/
+https://weekmate.in/glossary/it-declaration/
+https://weekmate.in/blog/how-saas-enables-audit-ready-accounting/
+https://weekmate.in/glossary/form-15g/
+https://weekmate.in/news-events/economic-times-weekmate-sme-software-costs/
+https://email.weekmate.in/latest/index.php/campaigns/mf089kcnbfde3/track-url/ab78970e9hd3e/fbf98d1abce3564f5b8896298638431ed67dfbbd
+https://help.weekmate.in/portal/en/home
+https://weekmate.in/category/uncategorized/
+https://weekmate.in/glossary/layoff/
+https://weekmate.in/glossary/work-from-home-wfh-policy/
+https://weekmate.in/tag/business-productivity-tools/
+https://weekmate.in/hr-software-in-delhi/
+https://weekmate.in/blog/assam-pradesh-holiday-list-2026/
+http://dev-crm-socket.weekmate.in
+https://weekmate.in/case-studies/how-to-execute-marketing-campaigns-with-ai-a-practitioners-guide/
+http://econnect.weekmate.in
+https://weekmate.in/glossary/quiet-quitting/
+https://weekmate.in/glossary/staffing/
+https://weekmate.in/tag/pharmacy-automation-software/
+https://weekmate.in/category/uncategorized/page/4/
+https://help.weekmate.in/portal/en/kb/articles/how-to-configure-the-email-from-the-user-portal
+https://weekmate.in/become-partner/
+https://weekmate.in/blog/sap-vs-weekmate-workforce-management-software/
+https://weekmate.in/terms-of-services/
+https://weekmate.in/glossary/on-roll-off-roll-payroll/
+https://weekmate.in/blog/rippling-vs-weekmate-hrms/
+https://email.weekmate.in/latest/index.php/campaigns/mf089kcnbfde3/track-url/ab78970e9hd3e/78dc1ea384dde1694fd3a6bcc93766c1b8e5ecac
+https://email.weekmate.in/latest/index.php/campaigns/lg442bmagy83b/track-url/hn240sov3qed6/cffa46fb9fc2b419418aee5ed75e2a05a3efd789
+https://weekmate.in/glossary/workforce/
+https://weekmate.in/hrms-payroll-software/
+https://weekmate.in/partners/alza-digital/
+https://weekmate.in/hr-software/
+https://weekmate.in/news-events/weekmate-at-bengaluru-tech-summit-2025/
+https://weekmate.in/glossary/grapevine-communication/
+https://email.weekmate.in/latest/index.php/lists/yc217tskxt85f/unsubscribe/ca535p8pms879/to031b2zj5436
+http://proposal-socket.weekmate.in
+https://weekmate.in/blog/bihar-public-holiday-list-2026/
+https://weekmate.in/glossary/absent-with-out-leave-awol/
+http://weekmate.in/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js
+https://weekmate.in/glossary-sitemap.xml
+https://weekmate.in/glossary/non-disclosure-agreement-nda/
+https://weekmate.in/partners/munimji-training-placement-academy/
+https://weekmate.in/partners/squared-circle-ecom/
+https://weekmate.in/payroll-software-static/
+https://weekmate.in/practice-management-software/
+https://www.weekmate.in/robots.txt
+https://weekmate.in/glossary/hr-compliance/
+https://weekmate.in/partners/shark-matrix/
+https://weekmate.in/glossary/talent-pipeline/
+https://weekmate.in/glossary/time-in-lieu-til/
+https://email.weekmate.in/latest/index.php/campaigns/lg442bmagy83b/track-url/hn240sov3qed6/f0e3e8392053c185d9c320730426f740bf5ca13e
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/1a23b085007968c439875ee79820b5fac89dce76
+https://weekmate.in/glossary/informal-communication/
+https://hrms.weekmate.in/index.xml
+https://weekmate.in/case_study-sitemap.xml
+https://weekmate.in/glossary/zero-hour-contract/
+https://weekmate.in/partners/
+https://weekmate.in/glossary/voluntary-provident-fund-vpf/
+https://weekmate.in/blog/free-vs-paid-saas-tools-whats-the-difference/
+https://weekmate.in/blog/the-hidden-costs-of-saas-and-how-to-avoid-them/
+https://weekmate.in/case-studies/enterprise-asset-tracking-sap-integration/
+https://weekmate.in/blog/custom-crm-software-benefits-for-business-growth/
+https://weekmate.in/glossary/under-review/
+https://weekmate.in/news-events/weekmate-launches-whatsapp-first-crm/
+https://email.weekmate.in/latest/index.php/campaigns/lg442bmagy83b/track-url/hn240sov3qed6/30089acc4b388ea8845a6907d6ab4595777cf2c0
+https://weekmate.in/glossary/net-salary/
+https://weekmate.in/glossary/standard-operating-procedure-sop/
+https://weekmate.in/blog/top-hrms-software-in-india/
+https://weekmate.in/glossary/wage-code/
+https://weekmate.in/glossary/x-ray-search-recruiting/
+https://weekmate.in/partners/mr-geek/
+https://weekmate.in/author/weekmate/
+https://weekmate.in/tag/accounting-automation-software/
+https://weekmate.in/glossary/company-culture/
+https://weekmate.in/blog/ways-to-improve-remote-team-communication/
+https://weekmate.in/category/uncategorized/page/2/
+https://weekmate.in/blog/gujarat-public-holidays-list-2026/
+https://weekmate.in/glossary/dearness-allowance-da/
+http://partners.weekmate.in
+https://weekmate.in/tag/payroll-and-compliance-software/
+https://hrms.weekmate.in/feed.xml
+http://todo-socket.weekmate.in
+https://weekmate.in/glossary/yodel-employee-feedback/
+https://weekmate.in/blog/project-management-methodologies/
+https://weekmate.in/blog/black-friday-saas-deals/
+https://weekmate.in/tag/manufacturing-operations-management-software/
+https://weekmate.in/case-studies/weekmate-solved-hr-challenges-manufacturing-sector/
+https://weekmate.in/glossary/human-resources-hr/
+https://weekmate.in/glossary/bereavement-leave/
+https://weekmate.in/tag/email-marketing-software/
+https://weekmate.in/blog/what-is-saas-a-complete-beginners-guide-for-2025/
+https://weekmate.in/country/singapore/
+https://weekmate.in/taskhub/
+https://email.weekmate.in/latest/index.php/campaigns/mf089kcnbfde3/track-url/ab78970e9hd3e/52d7cc427d81cbdd32b009259053977f9d4642b8
+https://weekmate.in/freetools/gratuity-calculator/
+https://hrms.weekmate.in/manifest.json
+https://hrms.weekmate.in/ads.txt
+http://notetaker.weekmate.in
+https://weekmate.in/glossary/vestibule-training/
+https://weekmate.in/glossary/employee-engagement/
+https://weekmate.in/freetools/job-description-generator/
+https://hrms.weekmate.in/.well-known/openid-configuration
+https://weekmate.in/blog/bpo-manual-tools-limit-growth/
+https://weekmate.in/glossary/uptake/
+https://weekmate.in/partners/syscentric-technologies-llc/
+https://weekmate.in/glossary/organization/
+https://app.weekmate.in/register-company
+https://weekmate.in/blog/weekmate-hrms-vs-superworks-which-hr-software-fits-your-business-best-in-2025/
+https://weekmate.in/partners/zoe-ram/
+https://weekmate.in/tag/timesheet-and-productivity-tracking/
+https://weekmate.in/comments/feed/
+https://weekmate.in/blog/talent-development-in-hrms/
+https://help.weekmate.in/portal/en/kb/articles/how-to-send-an-email-from-a-specific-company
+https://weekmate.in/glossary/job-rotation/
+https://email.weekmate.in/latest/index.php/campaigns/xr0986px71a2f/track-url/lm3261kphh897/4eff3e5da231ac5d7731cf56c43b700c176c6514
+https://email.weekmate.in/latest/index.php/campaigns/mf089kcnbfde3/track-url/ab78970e9hd3e/8ab63cd531d1e4663d3773e5c97706d949edc50d
+https://help.weekmate.in/portal/en/kb/articles/how-to-view-my-meetings-from-the-user-portal
+https://weekmate.in/category/uncategorized/page/7/
+https://email.weekmate.in/latest/index.php/campaigns/mf089kcnbfde3/track-url/ab78970e9hd3e/953d4e2ae050317a25eab97d68e0ee41deb2bd22
+https://weekmate.in/kpo/
+https://email.weekmate.in/latest/index.php/campaigns/aa708cvhoy173/track-url/jm724295jn969/9f29df2538405af75669df27359313eda090c43c
+https://weekmate.in/glossary/organizational-diagnosis-od/
+https://weekmate.in/blog/ai-email-marketing-software-for-automation-growth/
+https://weekmate.in/blog/weekmate-hrms-vs-zoho-people-detailed-comparison-of-features-pricing-performance/
+https://weekmate.in/glossary/employee-onboarding/
+https://weekmate.in/blog/best-healthcare-crm-software/
+https://weekmate.in/blog/third-party-payroll-services-for-smes-benefits-features-comparison/
+https://help.weekmate.in/robots.txt
+https://weekmate.in/glossary/digital-hr/
+https://weekmate.in/glossary/muster-roll/
+https://weekmate.in/partners/lintcloud-technologies/
+https://weekmate.in/case-studies/how-a-pharmacy-chain-simplified-hr-payroll-compliance-with-weekmate-hrms/
+https://email.weekmate.in/latest/index.php/campaigns/lg442bmagy83b/track-url/hn240sov3qed6/e0e3f41eae2bfea0477586fa3cffc4c55b6755c8
+https://weekmate.in/integrations/
+https://weekmate.in/glossary/quality-of-work-life-qwl/
+https://weekmate.in/glossary/campus-hiring/
+https://weekmate.in/blog/pharmacy-compliance-workflow-automation/
+https://email.weekmate.in/latest/index.php/campaigns/xr0986px71a2f/track-url/lm3261kphh897/27f982b1e8c246e1c8a96ff886066afc2c4bbd98
+https://weekmate.in/partners/kamphire/
+https://weekmate.in/feed/
+https://email.weekmate.in/latest/index.php/lists/cc900cygke37e/unsubscribe/jm724295jn969/aa708cvhoy173
+https://help.weekmate.in/portal/en/kb/articles/how-to-change-role-permissions-from-the-admin-portal
+https://weekmate.in/glossary/zoom-fatigue/
+https://weekmate.in/partners/yss-media/
+https://email.weekmate.in/latest/index.php/campaigns/mf089kcnbfde3/track-url/ab78970e9hd3e/dca1b68e9abd3e96c00a91e9eaad2fc87b9270ee
+https://weekmate.in/glossary/hr-audit/
+https://weekmate.in/blog/high-performance-teams-in-bpo-management/
+https://weekmate.in/blog/centralized-operations-system-for-fragmented-bpo/
+https://weekmate.in/category/hide-from-listing/
+https://weekmate.in/blog/best-crm-software-for-real-estate/
+https://weekmate.in/tag/team-collaboration-software/
+https://email.weekmate.in/latest/index.php/lists/so119d2ygae91/unsubscribe/jh471t2re7261/hr131yk7a6ef5
+https://weekmate.in/blog/why-hybrid-companies-need-cloud-hrms/
+https://weekmate.in/blog/top-payroll-automation-trends-for-modern-businesses/
+https://email.weekmate.in/latest/index.php/campaigns/xb449qqdjye71/track-url/lm3261kphh897/08160664853052ffbf0d87ffd50bddc5527c6caf
+https://weekmate.in/blog/improve-business-efficiency-with-payroll-software/
+https://email.weekmate.in/latest/index.php/campaigns/lg442bmagy83b/track-url/hn240sov3qed6/d88ee924a96b60c028ab0507000bc8b5d58db06e
+https://weekmate.in/crm/
+https://weekmate.in/blog/future-of-business-automation-with-custom-crm/
+https://email.weekmate.in/latest/index.php/campaigns/hr131yk7a6ef5/track-url/jh471t2re7261/7335d249a14e6fab6d814af6eca596c078635429
+https://weekmate.in/glossary/no-fault-attendance-policy/
+https://weekmate.in/blog/cloud-based-task-management-for-remote-hybrid-teams/
+https://weekmate.in/blog/uttar-pradesh-up-government-holidays-list-2026/
+https://weekmate.in/tag/pharmacy-management-software/
+https://weekmate.in/news-events/weekmate-launches-mobile-app-for-modern-workforce/
+https://weekmate.in/blog/
+https://weekmate.in/blog/workplace-communication-with-collaboration-tools/
+https://weekmate.in/blog/top-7-hrms-software-in-india/
+https://weekmate.in/country/australia/
+https://weekmate.in/blog/payroll-management-software-features/
+https://weekmate.in/freetools/pf-esi-calculator/
+https://weekmate.in/blog/top-crm-software-2026-complete-list-comparison/
+http://dev-realestate-crm.weekmate.in
+https://email.weekmate.in/latest/index.php/lists/so119d2ygae91/unsubscribe/mt108xyzx923f/wa1835go6g802
+https://weekmate.in/glossary/termination-letter/
+https://weekmate.in/partners/aequitas-infotech/
+https://weekmate.in/pricing/
+http://weekmate.in/
+https://hrms.weekmate.in/feeds/all.atom.xml
+https://weekmate.in/blog/crm-migration-guide-for-indian-sales-teams/
+https://weekmate.in/blog/top-email-marketing-platforms-list-2026-features-pricing-comparison/
+https://weekmate.in/payroll-software/
+https://weekmate.in/glossary/group-dynamics/
+https://weekmate.in/glossary/tax-deducted-at-source-tds/
+https://weekmate.in/glossary/negotiation/
+https://weekmate.in/blog/business-accounting-challenges-and-software-solutions/
+https://weekmate.in/glossary/job-description/
+https://weekmate.in/glossary/performance-appraisal/
+https://weekmate.in/glossary/
+https://weekmate.in/glossary/compensation/
+https://weekmate.in/country/india/
+https://weekmate.in/glossary/recruitment/
+https://weekmate.in/glossary/x-ray-search/
+https://weekmate.in/glossary/cost-to-company-ctc/
+https://weekmate.in/Corporate-Profile.pdf
+https://weekmate.in/country-sitemap.xml
+https://weekmate.in/glossary/unconscious-bias/
+https://weekmate.in/partners/ontraedge/
+https://weekmate.in/glossary/moonlighting/
+https://weekmate.in/glossary/talent-acquisition/
+https://weekmate.in/news-events/
+https://weekmate.in/partners/euro-digital-technologies/
+https://weekmate.in/tag/crm-software/
+https://weekmate.in/glossary/bonus/
+https://weekmate.in/blog/arunachal-pradesh-holiday-list-2026/
+https://weekmate.in/blog/why-it-companies-struggle-with-operational-visibility/
+https://weekmate.in/bpo/
+https://weekmate.in/connect/
+https://weekmate.in/glossary/3954/
+https://weekmate.in/glossary/performance-improvement-plan-pip/
+https://weekmate.in/news-events/weekmate-pune-hr-awards-2026/
+https://weekmate.in/glossary/absenteeism/
+https://weekmate.in/post-sitemap.xml
+http://ambit.weekmate.in
+https://weekmate.in/glossary/learning-and-development-ld/
+https://weekmate.in/partner-sitemap.xml
+http://dev-crm.weekmate.in
+https://weekmate.in/case-studies/cultivate-engagement-and-culture-with-expert-hr-strategies/
+https://weekmate.in/tag/weekmate-hrms/
+https://email.weekmate.in/latest/index.php/campaigns/aa708cvhoy173/track-url/jm724295jn969/fa9cb30f0e938c5c575b58da3482eac4817f31a2
+https://weekmate.in/blog/ai-powered-employee-monitoring-tools/
+https://weekmate.in/glossary/your-career-path/
+https://weekmate.in/glossary/kpi/
+https://weekmate.in/
+https://weekmate.in/glossary/full-and-final-settlement/
+https://help.weekmate.in/portal/en/kb/
+https://email.weekmate.in/latest/index.php/campaigns/xb449qqdjye71/track-url/lm3261kphh897/ab3cce51d14f0a1402ed3d55583158896426de2e
+http://pms-socket.weekmate.in
+http://econnect-socket.weekmate.in
+https://weekmate.in/glossary/notice-period/
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/33ff8ad0ff642b9086377efda6c51bdfb24f27e1
+https://weekmate.in/hospitality/
+https://email.weekmate.in/latest/index.php/lists/vw3172qsmo5c1/unsubscribe/hn240sov3qed6/lg442bmagy83b
+https://email.weekmate.in/latest/index.php/campaigns/hr131yk7a6ef5/track-url/jh471t2re7261/a94893583f4a017b0206c23f29e4286518c62d2a
+https://weekmate.in/blog/best-flock-alternatives/
+https://weekmate.in/glossary/management-by-objectives-mbo/
+https://weekmate.in/proposal-management-tool/
+https://weekmate.in/blog/why-your-business-need-cloud-based-task-management-software/
+https://weekmate.in/glossary/3982/
+https://email.weekmate.in/latest/index.php/campaigns/xb449qqdjye71/track-url/lm3261kphh897/746eff66c93a3dccdf1dc701c1070226fc3fb0dc
+https://weekmate.in/glossary/budget/
+https://weekmate.in/glossary/warning-letter/
+https://weekmate.in/glossary/requisition/
+https://weekmate.in/glossary/3933/
+https://weekmate.in/glossary/payroll/
+https://weekmate.in/freetools/project-cost-calculator/
+https://hrms.weekmate.in/feed/
+https://weekmate.in/glossary/unemployment/
+https://weekmate.in/glossary/workforce-planning/
+http://taskhub.weekmate.in
+https://weekmate.in/glossary/gratuity/
+https://help.weekmate.in/portal/en/kb/articles/how-to-create-or-edit-the-user
+https://weekmate.in/glossary/mentoring/
+https://weekmate.in/glossary/relieving-letter/
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/8de8bfaca778349cac8d92d205b719e91c22310b
+https://weekmate.in/tag/project-management-system/
+https://email.weekmate.in/latest/index.php/campaigns/aa708cvhoy173/track-url/jm724295jn969/f77b94c195c0d1848ac54db15d92ea0eb5256f7b
+http://superadmin.weekmate.in
+https://weekmate.in/glossary/knowledge-transfer-kt/
+https://weekmate.in/glossary/virtual-meeting/
+https://weekmate.in/glossary/attrition-rate/
+http://dev-weekmate-whatsappbot.weekmate.in
+https://weekmate.in/freetools/quote-generator/
+https://weekmate.in/blog/weekmate-hrms-vs-monday-com-comparision/
+https://help.weekmate.in/portal/en/kb/articles/how-to-add-employee-type
+https://weekmate.in/blog/principles-of-human-resource-management-understanding-the-fundamentals-and-basics-of-hrm/
+https://weekmate.in/glossary/background-verification/
+https://weekmate.in/glossary/formal-communication/
+https://weekmate.in/glossary/biometric/
+https://weekmate.in/blog/how-to-choose-the-right-saas-tool-in-7-simple-steps/
+https://weekmate.in/partners/stratum-solutions/
+https://app.weekmate.in/
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/06bbcf3c0b2d1ca0f8c08044846d75e528d21d90
+https://weekmate.in/tag/bpo-process-management/
+https://weekmate.in/glossary/maternity-leave/
+https://weekmate.in/glossary/disciplinary-action/
+https://email.weekmate.in/latest/index.php/campaigns/aa708cvhoy173/track-url/jm724295jn969/71df2a5ca0b27b78957427c8d745c4c926c09525
+http://dev-task.weekmate.in
+http://dev-superadmin.weekmate.in
+https://weekmate.in/news-events/gcci-gate-2026-innovation-with-weekmate/
+https://weekmate.in/blog/project-management-software-for-manufacturing-efficiency/
+https://weekmate.in/payroll-software-in-pune/
+https://weekmate.in/glossary/restricted-holiday/
+https://weekmate.in/blog/the-future-of-ecommerce-automation-hr-crm-and-task-management-in-one-suite/
+https://weekmate.in/blog/importance-of-cloud-crm-for-modern-business/
+https://weekmate.in/glossary/vacancy-rate/
+https://weekmate.in/blog/benefits-of-project-management-automation/
+https://weekmate.in/blog/spine-hr-vs-weekmate-hrms-a-practical-comparison-for-growing-businesses/
+https://email.weekmate.in/latest/index.php/campaigns/xb449qqdjye71/track-url/lm3261kphh897/6626538a7cb402ce4337bed98d3b457013fdbed8
+https://hrms.weekmate.in/sitemap.xml
+https://weekmate.in/glossary/fixed-pay/
+https://weekmate.in/wp-admin/admin-ajax.php
+https://weekmate.in/glossary/labour-welfare-fund-lwf/
+https://weekmate.in/pharmacy/
+https://weekmate.in/glossary/absence-management/
+http://weekmate.in/privacy-policy/
+https://weekmate.in/blog/pharmacy-digital-platform-centralization/
+https://email.weekmate.in/latest/index.php/campaigns/lg442bmagy83b/track-url/hn240sov3qed6/447adbcd8087f663f71b46105785c82b260ebf4c
+https://weekmate.in/author/manthan/page/2/
+https://weekmate.in/blog/integrated-saas-for-finance-transforming-payroll-billing-compliance/
+https://weekmate.in/tag/accounting-saas-software/
+https://weekmate.in/freetools/
+https://weekmate.in/glossary/profit-center/
+https://email.weekmate.in/latest/index.php/lists/hp904gz8lq2b7/unsubscribe/ab78970e9hd3e/mf089kcnbfde3
+https://weekmate.in/50-percent-wage-rule/
+https://weekmate.in/glossary/house-rent-allowance/
+https://weekmate.in/blog/common-hrms-modules-features-guide-for-modern-businesses/
+https://weekmate.in/case-studies/build-high-performing-teams-unlock-employee-potential/
+https://weekmate.in/blog/off-the-shelf-project-management-software-limitations/
+https://weekmate.in/glossary/shift-allowance/
+https://hrms.weekmate.in/static/js/vendors~main.chunk.js
+https://weekmate.in/glossary/zero-based-budgeting-zbb/
+https://weekmate.in/glossary/appraisal/
+https://weekmate.in/glossary/succession-planning/
+https://weekmate.in/blog/goa-public-holidays-list-2026/
+https://weekmate.in/glossary/zero-based-budgeting-zbb-2/
+https://help.weekmate.in/portal/en/kb/articles/how-to-assign-or-change-reporting-manager
+https://weekmate.in/blog/key-crm-modules-and-features/
+http://stage-payroll.weekmate.in
+https://weekmate.in/blog/manufacturing-360-managing-workforce-clients-and-communication-from-a-single-platform/
+https://weekmate.in/glossary/gross-salary/
+https://weekmate.in/blog/how-agentic-ai-automates-hr-workflows/
+https://weekmate.in/glossary/weekly-off/
+https://help.weekmate.in/portal/en/kb/articles/how-to-use-mira-ai
+https://email.weekmate.in/latest/index.php/campaigns/xb449qqdjye71/track-url/lm3261kphh897/998b1ef84d8c24ccf47e0bdabffccf7f2b23bd02
+https://weekmate.in/news-events/e-connect-single-hub-team-collaboration/
+https://help.weekmate.in/portal/en/kb/articles/how-to-edit-the-profile-from-the-user-portal
+https://weekmate.in/glossary/minimum-wages-act/
+http://leads.weekmate.in
+https://weekmate.in/glossary/zero-cost-asset/
+https://weekmate.in/blog/why-client-management-fails-without-saas/
+https://weekmate.in/e-crm/
+https://weekmate.in/glossary/casual-leave/
+https://weekmate.in/hr-software-in-hyderabad/
+https://weekmate.in/partners/prydan-consultancy-services-pvt-ltd/
+http://task.weekmate.in
+https://weekmate.in/blog/hr-automation/
+https://weekmate.in/case-studies/why-firms-switch-zoho-to-weekmate-crm/
+https://weekmate.in/glossary/queen-bee-syndrome/
+https://weekmate.in/glossary/basic-salary/
+https://weekmate.in/blog/best-crm-software-for-manufacturing-industry/
+https://weekmate.in/glossary/informal-organization/
+https://weekmate.in/ai-notetaker/
+https://hrms.weekmate.in/.well-known/assetlinks.json
+https://help.weekmate.in/portal/en/kb/hrms
+https://weekmate.in/blog/hr-automation-for-businesses/
+https://email.weekmate.in/latest/index.php/campaigns/xr0986px71a2f/track-url/lm3261kphh897/a796c9c663463007972ef449b813ddbbe414e8d1
+https://weekmate.in/blog/ai-powered-hrms-employee-experience/
+https://weekmate.in/manufacturing/
+https://weekmate.in/blog/ai-powered-hr-management-software-features/
+http://dev-payroll.weekmate.in
+https://weekmate.in/blog/how-cloud-hrms-solves-small-business-hr-problems/
+https://weekmate.in/news-events/mastering-product-execution-weekmate-ahmedabad-event/
+https://weekmate.in/blog/hrms-migration-guide/
+https://email.weekmate.in/latest/index.php/campaigns/to031b2zj5436/track-url/ca535p8pms879/aff1ba7745628823145fd2b329cfbc5ddd342542
+http://www.weekmate.in
+https://weekmate.in/glossary/key-responsibility-areas-kras/
+https://weekmate.in/blog/how-pharmacists-enhance-patient-care/
+https://weekmate.in/blog/payroll-management-explained-process-components-best-practices/
+https://weekmate.in/glossary/new-hire-turnover/
+https://weekmate.in/glossary/reimbursement/
+https://weekmate.in/blog/nps-gratuity-rules-on-resignation-2025-guide-for-central-government-employees/
+https://help.weekmate.in/portal/en/kb/articles/how-to-check-organization-policy
+https://email.weekmate.in/latest/index.php/campaigns/lg442bmagy83b/track-url/hn240sov3qed6/0546b14d2cc334b09a652903ca3f1fc76c3561bc
+http://dev-solar.weekmate.in
+https://weekmate.in/glossary/training-needs-analysis-tna/
+https://weekmate.in/blog/india-list-of-holidays-2026/
+https://help.weekmate.in/portal/en/kb/articles/how-to-change-the-password-from-the-user-portal
+http://task-socket.weekmate.in
+https://weekmate.in/blog/it-operations-in-digital-transformation/
+https://weekmate.in/tag/project-management-software/
+http://proposal.weekmate.in
+https://weekmate.in/blog/benefits-of-cloud-based-hrms-software/
+https://weekmate.in/case-studies/leadsquared-to-weekmate-crm-sales-acceleration/
+https://weekmate.in/glossary/quick-check/
+https://weekmate.in/glossary/job-role/
+https://weekmate.in/hr-software-in-pune/
+https://weekmate.in/freetools/profit-margin-calculator/
+https://weekmate.in/partners/dahua-technology/
+https://email.weekmate.in/latest/index.php/campaigns/xr0986px71a2f/track-url/lm3261kphh897/6a3376e50554cf0a27d40c82609c1283df1dead7
+https://weekmate.in/freetools/qr-code-generator/
+https://weekmate.in/software-it/
+https://weekmate.in/glossary/annual-income/
+https://weekmate.in/glossary/x-compliance-tracking/
+https://weekmate.in/glossary/year-end-processing-payroll/
+https://weekmate.in/news-events/weekmate-erp-expo-2026-business-insights/
+https://weekmate.in/partners/bharat-ops/
+http://staging-hrms.weekmate.in
+https://weekmate.in/blog/statutory-compliance-a-complete-guide-for-hr-businesses/
+https://weekmate.in/tag/erp-integrated-manufacturing-software/
+https://hrms.weekmate.in/static/js/bundle.js
+https://weekmate.in/glossary/exit-interview/
+https://weekmate.in/news-events/weekmate-hr-elevate-3-0-event/
+http://taskhub-socket.weekmate.in
+https://weekmate.in/country/dubai/
+https://weekmate.in/blog/weekmate-hrms-vs-hrone-comparison/
+https://weekmate.in/blog/epfo-3-0-withdrawal-rules-update-whats-changed-in-epf-claims-and-pension-rules/
+https://weekmate.in/mcp/
+https://weekmate.in/payroll-software-in-ahmedabad/
+https://weekmate.in/glossary/incentive-pay/
+https://weekmate.in/tag/weekmate-hrms-management-software/
+https://weekmate.in/tag/payroll-management-software/
+https://weekmate.in/glossary/salary-deductions/
+https://weekmate.in/blog/top-collaboration-tools/
+https://hrms.weekmate.in/static/js/main.chunk.js
+https://weekmate.in/tag/custom-crm-software/
+https://weekmate.in/glossary/goal-setting/
+https://weekmate.in/blog/business-case-for-crm-software-2026/
+http://weekmatehrms-ai.weekmate.in
+https://weekmate.in/hrms/
+https://email.weekmate.in/latest/index.php/campaigns/aa708cvhoy173/track-url/jm724295jn969/c0ea7272dca076ca2608e1d00b3fe3bff44070b6
+https://weekmate.in/blog/chhattisgarh-public-holiday-list-2026/
+https://weekmate.in/glossary/job-analysis/
+http://dev-weekmatehrms-ai.weekmate.in
+https://weekmate.in/blog/maharashtra-holiday-list-2026/
+https://hrms.weekmate.in/
+https://hrms.weekmate.in/register-company
+https://weekmate.in/freetools/salary-slip-generator/
+http://payroll.weekmate.in
+https://weekmate.in/blog/weekmate-hrms-vs-salarybox-comparison/
+[17:45:46] waymore: 595 URLs
+[17:45:46] collected: 1534 unique raw URLs (pre-scope-filter)
+[17:45:46] # ---- Phase 2: Scope filter ----
+[17:45:47] scope filter (regex mode): kept 1534 of 1534, discarded 0
+[17:45:47] # ---- Phase 3: Split JS vs other URLs ----
+[17:45:47] split: 77 JS URLs, 1457 other URLs
+[17:45:47] [=] skipped: verify (pass --verify; this is the only phase that sends requests to weekmate.in)
+[17:45:47] # ---- Phase 5: Summary ----
+[17:45:47] Target:           weekmate.in
+[17:45:47] Scope mode:       regex
+[17:45:47] Raw URLs:         1534
+[17:45:47] Scoped URLs:      1534
+[17:45:47] Discarded:        0
+[17:45:47] JS URLs:          77
+[17:45:47] Other URLs:       1457
+[17:45:47] Verified:         skipped (--verify not passed)
+[17:45:47] Target root:      /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in

@@ -1,0 +1,11 @@
+./favicon.svg
+https://fonts.googleapis.com
+https://fonts.gstatic.com
+/assets/index-BlCO3ypY.js
+/assets/rolldown-runtime-Cyuzqnbw.js
+/assets/vendor-react-CHCGjZvG.js
+/assets/vendor-ui-Dbn9Gd6Q.js
+/assets/vendor-utils-B8stjfq3.js
+/assets/api-COkeeP4-.js
+/assets/authService-B8z1cN6a.js
+/assets/index-eaf5PKtQ.css

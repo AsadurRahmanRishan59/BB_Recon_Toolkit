@@ -1,0 +1,337 @@
+
+===== 02-subdomain-recon.sh 2.0.0 run started 2026-12-03 20:38:16 =====
+[20:38:16] loaded header config: /home/rishan/.config/recon/headers.conf
+[20:38:16] custom headers: none
+[20:38:16] target: united.com.bd (domain) | scope: regex | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd | mode: conservative
+[20:38:16] DRY RUN -- no network, no writes (except logs). Plan:
+[20:38:16]   target:     united.com.bd (type: domain)
+[20:38:16]   scope mode: regex  root/file: united.com.bd  exclusions: 0
+[20:38:16]   output:     /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd
+[20:38:16]   phase subs: will run
+[20:38:16]   phase probe_1: will run
+[20:38:16]   phase permute: skipped (opt-in / mode)
+[20:38:16]   phase brute: skipped (opt-in / mode)
+[20:38:16]   phase probe_2: will run
+[20:38:16]   phase crawl_subs: will run
+[20:38:16]   phase probe_3: will run
+[20:38:16]   phase screens: will run
+[20:38:16]   phase ports: will run
+[20:38:16]   phase nmap: will run
+[20:38:16]   phase summary: will run
+[20:38:16]   current unique.txt: n/a (first run)
+[20:38:16]   rates: subfinder -rl 5 | httpx -rl 10 -threads 10 | naabu -rate 100 | gowitness --delay 3 | dnsx -rl 50 | katana -rl 10
+
+===== 02-subdomain-recon.sh 2.0.0 run started 2026-12-03 20:47:30 =====
+[20:47:30] custom headers: suppressed (--no-headers)
+[20:47:30] target: united.com.bd (domain) | scope: regex | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd | mode: conservative
+[20:47:48] # ---- Phase: subs ----
+
+The enumeration has finished
+[20:56:14] harvested hostnames from urls/all_raw.txt
+[20:56:15] subs: 44 raw, 43 in-scope unique
+[20:56:15] # ---- Phase: probe_1 (httpx) ----
+[20:56:15] CMD: [httpx] httpx -l /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/subdomains/unique.txt -rl 10 -threads 10 -timeout 10 -retries 1 -json -title -tech-detect -status-code -cdn -silent -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/subdomains/index.json
+[20:56:15] running: httpx
+[20:56:40] probe_1: 12 alive URLs on 12 hosts
+[20:56:40] # ---- Phase: permute ----
+[20:56:40] [=] skipped: permute (pass --permute)
+[20:56:40] # ---- Phase: brute ----
+[20:56:40] [=] skipped: brute (pass --brute)
+[20:56:40] # ---- Phase: probe_2 (httpx) ----
+[20:56:40] [=] probe_2: unique.txt unchanged since last probe; reusing results
+[20:56:40] # ---- Phase: crawl_subs ----
+[20:56:40] CMD: [katana] katana -list /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/subdomains/alive_urls.txt -jc -d 3 -cs \^https\?://\(\[a-z0-9_\]\(\[a-z0-9_-\]\*\[a-z0-9_\]\)\?\\.\)\*united\\.com\\.bd\(:\[0-9\]+\)\?\(/\|\\\?\|#\|\$\) -rl 10 -c 5 -silent -kf robotstxt\,sitemapxml
+[20:56:40] running: katana
+[20:56:40] [!] katana exited with status 2: 
+[20:56:43] crawl_subs: unique.txt 43 -> 43 (+0)
+[20:56:43] # ---- Phase: probe_3 (httpx) ----
+[20:56:43] [=] probe_3: unique.txt unchanged since last probe; reusing results
+[20:56:43] # ---- Phase: screens ----
+[20:56:44] CMD: [gowitness] gowitness scan file -f /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/subdomains/alive_urls.txt --screenshot-path /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/screenshots --threads 2 --delay 3 --write-db --write-db-uri sqlite:///run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/gowitness.sqlite3 --write-jsonl --write-jsonl-file /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/gowitness.jsonl
+[20:56:44] running: gowitness
+
+===== 02-subdomain-recon.sh 2.0.0 run started 2026-12-03 21:32:41 =====
+[21:32:41] custom headers: suppressed (--no-headers)
+[21:32:41] target: united.com.bd (domain) | scope: regex | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd | mode: conservative
+[21:32:44] # ---- Phase: subs ----
+
+The enumeration has finished
+[21:40:07] harvested hostnames from urls/all_raw.txt
+[21:40:08] subs: 30 raw, 29 in-scope unique
+[21:40:08] # ---- Phase: probe_1 (httpx) ----
+[21:40:08] CMD: [httpx] httpx -l /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/subdomains/unique.txt -rl 10 -threads 10 -timeout 10 -retries 1 -json -title -tech-detect -status-code -cdn -silent -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/subdomains/index.json
+[21:40:08] running: httpx
+[21:40:32] probe_1: 12 alive URLs on 12 hosts
+[21:40:32] # ---- Phase: permute ----
+[21:40:32] [=] skipped: permute (pass --permute)
+[21:40:32] # ---- Phase: brute ----
+[21:40:32] [=] skipped: brute (pass --brute)
+[21:40:32] # ---- Phase: probe_2 (httpx) ----
+[21:40:32] [=] probe_2: unique.txt unchanged since last probe; reusing results
+[21:40:32] # ---- Phase: crawl_subs ----
+[21:40:32] katana version:     __        __                   / /_____ _/ /____ ____  ___ _  /  '_/ _  / __/ _  / _ \/ _  / /_/\_\\_,_/\__/\_,_/_//_/\_,_/							   		projectdiscovery.io  
+[21:40:32] CMD: [katana try 1] katana -list /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/subdomains/alive_urls.txt -jc -rl 10 -c 5 -nc -d 3 -cs \^https\?://\(\[a-z0-9_\]\(\[a-z0-9_-\]\*\[a-z0-9_\]\)\?\\.\)\*united\\.com\\.bd\(:\[0-9\]+\)\?\(/\|\\\?\|#\|\$\) -kf robotstxt\,sitemapxml
+[21:40:32] running: katana (attempt 1)
+[21:40:32] [!] katana attempt 1 exited 2: 
+[21:40:32] CMD: [katana try 2] katana -list /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/subdomains/alive_urls.txt -jc -rl 10 -c 5 -nc -d 3 -cs \^https\?://\(\[a-z0-9_\]\(\[a-z0-9_-\]\*\[a-z0-9_\]\)\?\\.\)\*united\\.com\\.bd\(:\[0-9\]+\)\?\(/\|\\\?\|#\|\$\)
+[21:40:32] running: katana (attempt 2)
+
+   __        __                
+  / /_____ _/ /____ ____  ___ _
+ /  '_/ _  / __/ _  / _ \/ _  /
+/_/\_\\_,_/\__/\_,_/_//_/\_,_/							 
+
+		projectdiscovery.io
+
+[[34mINF[0m] Current katana version v1.8.0 ([91moutdated[0m)
+[INF] Started standard crawling for => https://cpcontacts.united.com.bd
+[INF] Started standard crawling for => https://ns1.united.com.bd
+[INF] Started standard crawling for => https://cpanel.united.com.bd
+[INF] Started standard crawling for => https://www.united.com.bd
+[INF] Started standard crawling for => https://mail.united.com.bd
+[INF] Started standard crawling for => https://whm1.united.com.bd
+[INF] Started standard crawling for => https://webmail.united.com.bd
+[INF] Started standard crawling for => https://ns2.united.com.bd
+[INF] Started standard crawling for => https://united.com.bd
+[INF] Started standard crawling for => https://cpcalendars.united.com.bd
+[INF] Started standard crawling for => https://server.united.com.bd
+[INF] Started standard crawling for => https://webdisk.united.com.bd
+[INF] Crawl completed in 4m 20s. 53804 endpoints found.
+2026/12/03 21:46:02 Get "https://cptimezone_optimized.js": dial tcp: lookup cptimezone_optimized.js on 127.0.0.53:53: no such host
+2026/12/03 21:46:06 Get "https://jstz.min.js": dial tcp: lookup jstz.min.js on 127.0.0.53:53: no such host
+2026/12/03 21:46:06 Get "https://login.js": dial tcp: lookup login.js on 127.0.0.53:53: no such host
+2026/12/03 21:46:11 Get "https://submit_post.js": dial tcp: lookup submit_post.js on 127.0.0.53:53: no such host
+
+===== 02-subdomain-recon.sh 2.0.0 run started 2026-12-03 21:48:09 =====
+[21:48:09] custom headers: suppressed (--no-headers)
+[21:48:09] target: united.com.bd (domain) | scope: regex | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd | mode: conservative
+[21:48:12] [=] resuming: subs (output exists)
+[21:48:12] # ---- Phase: subs ----
+[21:48:12] [=] resuming: subs (output exists)
+[21:48:12] # ---- Phase: probe_1 (httpx) ----
+[21:48:12] [=] resuming: probe_1 (output exists)
+[21:48:12] # ---- Phase: permute ----
+[21:48:12] [=] skipped: permute (pass --permute)
+[21:48:12] # ---- Phase: brute ----
+[21:48:12] [=] skipped: brute (pass --brute)
+[21:48:12] # ---- Phase: probe_2 (httpx) ----
+[21:48:12] [=] resuming: probe_2 (output exists)
+[21:48:12] # ---- Phase: crawl_subs ----
+[21:48:12] katana version:     __        __                   / /_____ _/ /____ ____  ___ _  /  '_/ _  / __/ _  / _ \/ _  / /_/\_\\_,_/\__/\_,_/_//_/\_,_/							   		projectdiscovery.io  
+[21:48:12] CMD: [katana try 1] katana -list /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/subdomains/alive_urls.txt -jc -rl 10 -c 5 -nc -d 3 -cs \^https\?://\(\[a-z0-9_\]\(\[a-z0-9_-\]\*\[a-z0-9_\]\)\?\\.\)\*united\\.com\\.bd\(:\[0-9\]+\)\?\(/\|\\\?\|#\|\$\) -kf all
+[21:48:12] running: katana (attempt 1)
+
+   __        __                
+  / /_____ _/ /____ ____  ___ _
+ /  '_/ _  / __/ _  / _ \/ _  /
+/_/\_\\_,_/\__/\_,_/_//_/\_,_/							 
+
+		projectdiscovery.io
+
+[[34mINF[0m] Current katana version v1.8.0 ([91moutdated[0m)
+[INF] Started standard crawling for => https://server.united.com.bd
+[INF] Started standard crawling for => https://ns2.united.com.bd
+[INF] Started standard crawling for => https://ns1.united.com.bd
+[INF] Started standard crawling for => https://whm1.united.com.bd
+[INF] Started standard crawling for => https://webmail.united.com.bd
+[INF] Started standard crawling for => https://cpanel.united.com.bd
+[INF] Started standard crawling for => https://cpcalendars.united.com.bd
+[INF] Started standard crawling for => https://mail.united.com.bd
+[INF] Started standard crawling for => https://www.united.com.bd
+[INF] Started standard crawling for => https://united.com.bd
+[INF] Started standard crawling for => https://webdisk.united.com.bd
+[INF] Started standard crawling for => https://cpcontacts.united.com.bd
+[INF] Crawl completed in 4m 28s. 54829 endpoints found.
+2026/12/03 21:54:11 Get "https://cptimezone_optimized.js": dial tcp: lookup cptimezone_optimized.js on 127.0.0.53:53: no such host
+2026/12/03 21:54:14 Get "https://jstz.min.js": dial tcp: lookup jstz.min.js on 127.0.0.53:53: no such host
+2026/12/03 21:54:14 Get "https://login.js": dial tcp: lookup login.js on 127.0.0.53:53: no such host
+2026/12/03 21:54:20 Get "https://submit_post.js": dial tcp: lookup submit_post.js on 127.0.0.53:53: no such host
+
+===== 02-subdomain-recon.sh 2.0.0 run started 2026-12-03 22:26:30 =====
+[22:26:30] custom headers: suppressed (--no-headers)
+[22:26:30] target: united.com.bd (domain) | scope: regex | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd | mode: conservative
+[22:26:32] # ---- Phase: subs ----
+
+The enumeration has finished
+[22:34:12] harvested hostnames from urls/all_raw.txt
+[22:34:13] subs: 44 raw, 43 in-scope unique
+[22:34:13] # ---- Phase: probe_1 (httpx) ----
+[22:34:13] CMD: [httpx] httpx -l /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/subdomains/unique.txt -rl 10 -threads 10 -timeout 10 -retries 1 -json -title -tech-detect -status-code -cdn -silent -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/subdomains/index.json
+[22:34:13] running: httpx
+[22:34:37] probe_1: 12 alive URLs on 12 hosts
+[22:34:37] # ---- Phase: permute ----
+[22:34:37] [=] skipped: permute (pass --permute)
+[22:34:37] # ---- Phase: brute ----
+[22:34:37] [=] skipped: brute (pass --brute)
+[22:34:37] # ---- Phase: probe_2 (httpx) ----
+[22:34:37] [=] probe_2: unique.txt unchanged since last probe; reusing results
+[22:34:37] # ---- Phase: crawl_subs ----
+[22:34:37] CMD: [katana] katana -list /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/subdomains/alive_urls.txt -jc -kf robotstxt\,sitemapxml -cs \^https\?://\(\[a-z0-9_\]\(\[a-z0-9_-\]\*\[a-z0-9_\]\)\?\\.\)\*united\\.com\\.bd\(:\[0-9\]+\)\?\(\[/\?#\]\|\$\) -rl 10 -c 5 -silent
+[22:34:37] running: katana
+[22:34:37] [!] katana exited with status 2 (continuing)
+
+===== 02-subdomain-recon.sh 2.0.0 run started 2026-12-03 22:39:55 =====
+[22:39:55] custom headers: suppressed (--no-headers)
+[22:39:55] target: united.com.bd (domain) | scope: regex | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd | mode: conservative
+[22:39:58] [=] resuming: subs (output exists)
+[22:39:58] # ---- Phase: subs ----
+[22:39:58] [=] resuming: subs (output exists)
+[22:39:58] # ---- Phase: probe_1 (httpx) ----
+[22:39:58] [=] resuming: probe_1 (output exists)
+[22:39:58] # ---- Phase: permute ----
+[22:39:58] [=] skipped: permute (pass --permute)
+[22:39:58] # ---- Phase: brute ----
+[22:39:58] [=] skipped: brute (pass --brute)
+[22:39:58] # ---- Phase: probe_2 (httpx) ----
+[22:39:58] [=] resuming: probe_2 (output exists)
+[22:39:58] # ---- Phase: crawl_subs ----
+[22:39:58] CMD: [katana] katana -list /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/subdomains/alive_urls.txt -jc -kf all -cs \^https\?://\(\[a-z0-9_\]\(\[a-z0-9_-\]\*\[a-z0-9_\]\)\?\\.\)\*united\\.com\\.bd\(:\[0-9\]+\)\?\(\[/\?#\]\|\$\) -rl 10 -c 5 -silent
+[22:39:58] running: katana
+2026/12/03 22:48:28 Get "https://cptimezone_optimized.js": dial tcp: lookup cptimezone_optimized.js on 127.0.0.53:53: no such host
+2026/12/03 22:48:32 Get "https://jstz.min.js": dial tcp: lookup jstz.min.js on 127.0.0.53:53: no such host
+2026/12/03 22:48:32 Get "https://login.js": dial tcp: lookup login.js on 127.0.0.53:53: no such host
+2026/12/03 22:48:36 Get "https://submit_post.js": dial tcp: lookup submit_post.js on 127.0.0.53:53: no such host
+2026/12/03 22:50:13 Get "https://www.united.com.bd/%5C/www.united.com.bd%5C/wp-includes%5C/js%5C/wp-embed.min.js": net/http: TLS handshake timeout
+2026/12/03 22:50:23 Get "https://www.united.com.bd/wp-content/litespeed/js/84106b61f9e784291b73dd0b52595ead.js?ver=246d9": net/http: TLS handshake timeout
+2026/12/03 22:50:33 Get "https://www.united.com.bd/wp-content/litespeed/js/WOW.js": net/http: TLS handshake timeout
+2026/12/03 22:50:44 Get "https://www.united.com.bd/wp-content/litespeed/js/addClasses.js": net/http: TLS handshake timeout
+2026/12/03 22:50:54 Get "https://www.united.com.bd/wp-content/litespeed/js/b7ca5b59af691a66b3cf9f7f5371d018.js?ver=246d9": net/http: TLS handshake timeout
+2026/12/03 22:51:04 Get "https://www.united.com.bd/wp-content/litespeed/js/breakpoints/index.js": net/http: TLS handshake timeout
+2026/12/03 22:51:14 Get "https://www.united.com.bd/wp-content/litespeed/js/check-overflow/index.js": net/http: TLS handshake timeout
+2026/12/03 22:51:24 Get "https://www.united.com.bd/wp-content/litespeed/js/classes/index.js": net/http: TLS handshake timeout
+2026/12/03 22:51:34 Get "https://www.united.com.bd/wp-content/litespeed/js/core/core.js": net/http: TLS handshake timeout
+2026/12/03 22:51:44 Get "https://www.united.com.bd/wp-content/litespeed/js/defaults.js": net/http: TLS handshake timeout
+2026/12/03 22:51:54 Get "https://www.united.com.bd/wp-content/litespeed/js/dom.js": net/http: TLS handshake timeout
+2026/12/03 22:52:05 Get "https://www.united.com.bd/wp-content/litespeed/js/events-emitter.js": net/http: TLS handshake timeout
+2026/12/03 22:52:15 Get "https://www.united.com.bd/wp-content/litespeed/js/events/index.js": net/http: TLS handshake timeout
+2026/12/03 22:52:25 Get "https://www.united.com.bd/wp-content/litespeed/js/get-support.js": net/http: TLS handshake timeout
+2026/12/03 22:52:35 Get "https://www.united.com.bd/wp-content/litespeed/js/getBreakpoint.js": net/http: TLS handshake timeout
+2026/12/03 22:52:45 Get "https://www.united.com.bd/wp-content/litespeed/js/getTranslate.js": net/http: TLS handshake timeout
+2026/12/03 22:52:55 Get "https://www.united.com.bd/wp-content/litespeed/js/grab-cursor/index.js": net/http: TLS handshake timeout
+2026/12/03 22:53:05 Get "https://www.united.com.bd/wp-content/litespeed/js/headroom.js": net/http: TLS handshake timeout
+2026/12/03 22:53:15 Get "https://www.united.com.bd/wp-content/litespeed/js/images/index.js": net/http: TLS handshake timeout
+2026/12/03 22:53:26 Get "https://www.united.com.bd/wp-content/litespeed/js/loadImage.js": net/http: TLS handshake timeout
+2026/12/03 22:53:36 Get "https://www.united.com.bd/wp-content/litespeed/js/loop/index.js": net/http: TLS handshake timeout
+2026/12/03 22:53:46 Get "https://www.united.com.bd/wp-content/litespeed/js/loopCreate.js": net/http: TLS handshake timeout
+2026/12/03 22:53:56 Get "https://www.united.com.bd/wp-content/litespeed/js/loopDestroy.js": net/http: TLS handshake timeout
+2026/12/03 22:54:06 Get "https://www.united.com.bd/wp-content/litespeed/js/loopFix.js": net/http: TLS handshake timeout
+2026/12/03 22:54:16 Get "https://www.united.com.bd/wp-content/litespeed/js/maxTranslate.js": net/http: TLS handshake timeout
+2026/12/03 22:54:26 Get "https://www.united.com.bd/wp-content/litespeed/js/methods/addSlide.js": net/http: TLS handshake timeout
+2026/12/03 22:54:36 Get "https://www.united.com.bd/wp-content/litespeed/js/methods/appendSlide.js": net/http: TLS handshake timeout
+2026/12/03 22:54:47 Get "https://www.united.com.bd/wp-content/litespeed/js/methods/prependSlide.js": net/http: TLS handshake timeout
+2026/12/03 22:54:57 Get "https://www.united.com.bd/wp-content/litespeed/js/methods/removeAllSlides.js": net/http: TLS handshake timeout
+2026/12/03 22:55:07 Get "https://www.united.com.bd/wp-content/litespeed/js/methods/removeSlide.js": net/http: TLS handshake timeout
+2026/12/03 22:55:17 Get "https://www.united.com.bd/wp-content/litespeed/js/minTranslate.js": net/http: TLS handshake timeout
+2026/12/03 22:55:27 Get "https://www.united.com.bd/wp-content/litespeed/js/moduleExtendParams.js": net/http: TLS handshake timeout
+2026/12/03 22:55:37 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/a11y/a11y.js": net/http: TLS handshake timeout
+2026/12/03 22:55:47 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/autoplay/autoplay.js": net/http: TLS handshake timeout
+2026/12/03 22:55:57 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/controller/controller.js": net/http: TLS handshake timeout
+2026/12/03 22:56:07 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/effect-cards/effect-cards.js": net/http: TLS handshake timeout
+2026/12/03 22:56:18 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/effect-coverflow/effect-coverflow.js": net/http: TLS handshake timeout
+2026/12/03 22:56:28 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/effect-creative/effect-creative.js": net/http: TLS handshake timeout
+2026/12/03 22:56:38 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/effect-cube/effect-cube.js": net/http: TLS handshake timeout
+2026/12/03 22:56:48 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/effect-fade/effect-fade.js": net/http: TLS handshake timeout
+2026/12/03 22:56:58 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/effect-flip/effect-flip.js": net/http: TLS handshake timeout
+2026/12/03 22:57:08 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/free-mode/free-mode.js": net/http: TLS handshake timeout
+2026/12/03 22:57:18 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/grid/grid.js": net/http: TLS handshake timeout
+2026/12/03 22:57:28 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/hash-navigation/hash-navigation.js": net/http: TLS handshake timeout
+2026/12/03 22:57:39 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/history/history.js": net/http: TLS handshake timeout
+2026/12/03 22:57:49 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/keyboard/keyboard.js": net/http: TLS handshake timeout
+2026/12/03 22:57:59 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/lazy/lazy.js": net/http: TLS handshake timeout
+2026/12/03 22:58:09 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/manipulation/manipulation.js": net/http: TLS handshake timeout
+2026/12/03 22:58:19 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/mousewheel/mousewheel.js": net/http: TLS handshake timeout
+2026/12/03 22:58:29 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/navigation/navigation.js": net/http: TLS handshake timeout
+2026/12/03 22:58:39 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/observer/observer.js": net/http: TLS handshake timeout
+2026/12/03 22:58:49 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/pagination/pagination.js": net/http: TLS handshake timeout
+2026/12/03 22:59:00 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/parallax/parallax.js": net/http: TLS handshake timeout
+2026/12/03 22:59:10 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/resize/resize.js": net/http: TLS handshake timeout
+2026/12/03 22:59:20 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/scrollbar/scrollbar.js": net/http: TLS handshake timeout
+2026/12/03 22:59:30 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/thumbs/thumbs.js": net/http: TLS handshake timeout
+2026/12/03 22:59:40 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/virtual/virtual.js": net/http: TLS handshake timeout
+2026/12/03 22:59:50 Get "https://www.united.com.bd/wp-content/litespeed/js/modules/zoom/zoom.js": net/http: TLS handshake timeout
+2026/12/03 23:00:00 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/dom7/dom7.esm.js": net/http: TLS handshake timeout
+2026/12/03 23:00:10 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/headroom.js/dist/headroom.js": net/http: TLS handshake timeout
+2026/12/03 23:00:21 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/ssr-window/ssr-window.esm.js": net/http: TLS handshake timeout
+2026/12/03 23:00:31 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/breakpoints/getBreakpoint.js": net/http: TLS handshake timeout
+2026/12/03 23:00:41 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/breakpoints/index.js": net/http: TLS handshake timeout
+2026/12/03 23:00:51 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/breakpoints/setBreakpoint.js": net/http: TLS handshake timeout
+2026/12/03 23:01:01 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/check-overflow/index.js": net/http: TLS handshake timeout
+2026/12/03 23:01:11 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/classes/addClasses.js": net/http: TLS handshake timeout
+2026/12/03 23:01:21 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/classes/index.js": net/http: TLS handshake timeout
+2026/12/03 23:01:31 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/classes/removeClasses.js": net/http: TLS handshake timeout
+2026/12/03 23:01:41 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/core.js": net/http: TLS handshake timeout
+2026/12/03 23:01:52 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/defaults.js": net/http: TLS handshake timeout
+2026/12/03 23:02:02 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/events-emitter.js": net/http: TLS handshake timeout
+2026/12/03 23:02:12 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/events/index.js": net/http: TLS handshake timeout
+2026/12/03 23:02:22 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/events/onClick.js": net/http: TLS handshake timeout
+2026/12/03 23:02:32 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/events/onResize.js": net/http: TLS handshake timeout
+2026/12/03 23:02:42 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/events/onScroll.js": net/http: TLS handshake timeout
+2026/12/03 23:02:52 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/events/onTouchEnd.js": net/http: TLS handshake timeout
+2026/12/03 23:03:02 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/events/onTouchMove.js": net/http: TLS handshake timeout
+2026/12/03 23:03:13 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/events/onTouchStart.js": net/http: TLS handshake timeout
+2026/12/03 23:03:23 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/grab-cursor/index.js": net/http: TLS handshake timeout
+2026/12/03 23:03:33 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/grab-cursor/setGrabCursor.js": net/http: TLS handshake timeout
+2026/12/03 23:03:43 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/grab-cursor/unsetGrabCursor.js": net/http: TLS handshake timeout
+2026/12/03 23:03:53 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/images/index.js": net/http: TLS handshake timeout
+2026/12/03 23:04:03 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/images/loadImage.js": net/http: TLS handshake timeout
+2026/12/03 23:04:13 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/images/preloadImages.js": net/http: TLS handshake timeout
+2026/12/03 23:04:23 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/loop/index.js": net/http: TLS handshake timeout
+2026/12/03 23:04:34 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/loop/loopCreate.js": net/http: TLS handshake timeout
+2026/12/03 23:04:44 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/loop/loopDestroy.js": net/http: TLS handshake timeout
+2026/12/03 23:04:54 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/loop/loopFix.js": net/http: TLS handshake timeout
+2026/12/03 23:05:04 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/moduleExtendParams.js": net/http: TLS handshake timeout
+2026/12/03 23:05:14 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/modules/observer/observer.js": net/http: TLS handshake timeout
+2026/12/03 23:05:24 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/modules/resize/resize.js": net/http: TLS handshake timeout
+2026/12/03 23:05:34 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/slide/index.js": net/http: TLS handshake timeout
+2026/12/03 23:05:44 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/slide/slideNext.js": net/http: TLS handshake timeout
+2026/12/03 23:05:55 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/slide/slidePrev.js": net/http: TLS handshake timeout
+2026/12/03 23:06:05 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/slide/slideReset.js": net/http: TLS handshake timeout
+2026/12/03 23:06:15 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/slide/slideTo.js": net/http: TLS handshake timeout
+2026/12/03 23:06:25 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/slide/slideToClickedSlide.js": net/http: TLS handshake timeout
+2026/12/03 23:06:35 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/slide/slideToClosest.js": net/http: TLS handshake timeout
+2026/12/03 23:06:45 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/slide/slideToLoop.js": net/http: TLS handshake timeout
+2026/12/03 23:06:55 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/transition/index.js": net/http: TLS handshake timeout
+2026/12/03 23:07:05 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/transition/setTransition.js": net/http: TLS handshake timeout
+2026/12/03 23:07:15 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/transition/transitionEmit.js": net/http: TLS handshake timeout
+2026/12/03 23:07:26 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/transition/transitionEnd.js": net/http: TLS handshake timeout
+2026/12/03 23:07:36 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/transition/transitionStart.js": net/http: TLS handshake timeout
+2026/12/03 23:07:46 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/translate/getTranslate.js": net/http: TLS handshake timeout
+2026/12/03 23:07:56 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/translate/index.js": net/http: TLS handshake timeout
+2026/12/03 23:08:06 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/translate/maxTranslate.js": net/http: TLS handshake timeout
+2026/12/03 23:08:16 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/translate/minTranslate.js": net/http: TLS handshake timeout
+2026/12/03 23:08:26 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/translate/setTranslate.js": net/http: TLS handshake timeout
+2026/12/03 23:08:36 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/translate/translateTo.js": net/http: TLS handshake timeout
+2026/12/03 23:08:47 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/update/index.js": net/http: TLS handshake timeout
+2026/12/03 23:08:57 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/update/updateActiveIndex.js": net/http: TLS handshake timeout
+2026/12/03 23:09:07 Get "https://www.united.com.bd/wp-content/litespeed/js/node_modules/swiper/core/update/updateAutoHeight.js": net/http: TLS handshake timeout
+
+===== 02-subdomain-recon.sh 2.0.0 run started 2026-12-03 23:17:49 =====
+[23:17:49] custom headers: suppressed (--no-headers)
+[23:17:49] target: united.com.bd (domain) | scope: regex | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd | mode: conservative
+[23:17:53] [=] resuming: subs (output exists)
+[23:17:53] # ---- Phase: subs ----
+[23:17:53] [=] resuming: subs (output exists)
+[23:17:53] # ---- Phase: probe_1 (httpx) ----
+[23:17:53] [=] resuming: probe_1 (output exists)
+[23:17:53] # ---- Phase: permute ----
+[23:17:53] [=] skipped: permute (pass --permute)
+[23:17:53] # ---- Phase: brute ----
+[23:17:53] [=] skipped: brute (pass --brute)
+[23:17:53] # ---- Phase: probe_2 (httpx) ----
+[23:17:53] [=] resuming: probe_2 (output exists)
+[23:17:53] # ---- Phase: crawl_subs ----
+[23:17:53] CMD: [katana] katana -list /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/subdomains/alive_urls.txt -jc -kf all -cs \^https\?://\(\[a-z0-9_\]\(\[a-z0-9_-\]\*\[a-z0-9_\]\)\?\\.\)\*united\\.com\\.bd\(:\[0-9\]+\)\?\(\[/\?#\]\|\$\) -d 2 -ct 5m -rl 3 -c 2 -silent
+[23:17:53] running: katana
+
+===== 02-subdomain-recon.sh 2.0.0 run started 2026-12-03 23:46:07 =====
+[23:46:07] custom headers: suppressed (--no-headers)
+[23:46:07] target: united.com.bd (domain) | scope: regex | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd | mode: conservative
+[23:46:10] # ---- Phase: subs ----
+
+===== 02-subdomain-recon.sh 2.0.0 run started 2026-12-03 23:46:59 =====
+[23:46:59] loaded header config: /home/rishan/.config/recon/headers.conf
+[23:46:59] custom headers: none
+[23:46:59] target: united.com.bd (domain) | scope: regex | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd | mode: conservative
+[23:47:01] # ---- Phase: crawl_subs ----
+[23:47:01] CMD: [katana] katana -list /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.united.com.bd/subdomains/alive_urls.txt -jc -kf all -cs \^https\?://\(\[a-z0-9_\]\(\[a-z0-9_-\]\*\[a-z0-9_\]\)\?\\.\)\*united\\.com\\.bd\(:\[0-9\]+\)\?\(\[/\?#\]\|\$\) -d 2 -ct 5m -rl 3 -c 2 -silent
+[23:47:01] running: katana

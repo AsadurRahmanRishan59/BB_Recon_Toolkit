@@ -1,0 +1,4 @@
+hostname	source_js_url	extracted_endpoint
+cdnjs.cloudflare.com	https://payroll.weekmate.in/src/store/slices/containers/Sidebar/UserProfile.js	https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css
+fonts.googleapis.com	https://asset-tracking.weekmate.in/assets/assets/rolldown-runtime-Cyuzqnbw.js	https://fonts.googleapis.com
+fonts.gstatic.com	https://asset-tracking.weekmate.in/assets/assets/rolldown-runtime-Cyuzqnbw.js	https://fonts.gstatic.com

@@ -1,0 +1,1 @@
+https://weekmate.in/wp-content/plugins/miniorange-login-openid/includes/js/mo-openid-social_login.js?ver=7.9.2

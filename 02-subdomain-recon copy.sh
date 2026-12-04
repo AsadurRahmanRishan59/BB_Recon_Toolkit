@@ -1,0 +1,789 @@
+#!/usr/bin/env bash
+# =====================================================================
+# Authorized bug bounty testing only.
+# Only run against domains that are in scope for a program you joined.
+# =====================================================================
+#
+# 02-subdomain-recon.sh - live recon on one root domain, exact asset
+# list, IP, or CIDR.  Group B (default member).  Script id: 02.
+#
+# Phase order (each its own marker):
+#   subs -> probe_1 -> permute -> brute -> probe_2 -> crawl_subs ->
+#   probe_3 -> screens -> ports -> nmap -> summary
+#
+# Moderately active steps (httpx, gowitness, naabu, nmap) run by default
+# at conservative rates; opt out with -s/-n/-p. Noisy steps (permute,
+# brute, --fast) are opt-in.
+# =====================================================================
+
+set -uo pipefail
+
+VERSION="2.0.0"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=./reconlib.sh
+. "$SCRIPT_DIR/reconlib.sh"
+
+SCRIPT_ID="02"
+
+# Conservative default rates (§4.1)
+SUBFINDER_RL=5
+HTTPX_RL=10; HTTPX_THREADS=10
+NAABU_RATE=100; NAABU_C=10
+GOW_THREADS=2; GOW_DELAY=3
+NMAP_MAXRATE=50
+DNSX_RL=50; DNSX_T=20
+KATANA_RL=3; KATANA_C=2
+
+TARGET=""
+TARGET_TYPE=""          # domain | ip | cidr
+TARGET_LABEL=""
+WILDCARD_GLOB=""
+OUT_DIR=""
+EXACT_SCOPE_FILE=""
+PERMUTE=0
+PERMUTE_WORDLIST=""
+BRUTE=0
+BRUTE_WORDLIST=""
+SKIP_SCREENS=0
+SKIP_NMAP=0
+SKIP_PORTS=0
+DEEP=0
+FAST=0
+
+SECLISTS="${SECLISTS_DIR:-/opt/SecLists}"
+PERMUTE_WL_DEFAULT="$SECLISTS/Discovery/DNS/subdomains-top1million-5000.txt"
+BRUTE_WL_DEFAULT="$SECLISTS/Discovery/DNS/subdomains-top1million-5000.txt"
+
+PHASES=(subs probe_1 permute brute probe_2 crawl_subs probe_3 screens ports nmap summary)
+HARD_FAIL=0
+TMP_DIR=""
+
+declare -a HDR_ARGS=()
+
+usage() {
+  cat <<'EOF'
+Usage: 02-subdomain-recon.sh [options] <target>
+
+  Authorized bug bounty testing only. One target per run.
+
+  <target>: example.com | *.example.com | api-*.example.com | IP | CIDR
+  With --exact-scope, the positional is optional (names the output dir only).
+
+Options:
+  -o <dir>              target root (default ./recon_target/<slug>)
+  -x <pattern>          exclude host from scope (repeatable; glob/IP/CIDR)
+  --exact-scope <file>  exact literal hostname list (copied to scope_exact.txt)
+  -H "Name: value" / -H1 <user> / -HBB <user> / --no-headers
+  --permute             enable gotator permutation (skipped in exact/IP modes)
+  --permute-wordlist <f>  default: SecLists subdomains-top1million-5000.txt
+  --brute               enable CeWL+SecLists brute force
+  --brute-wordlist <f>  added on top of the two defaults
+  -s                    skip screenshots
+  -n                    skip nmap (naabu still runs)
+  -p                    skip all port scanning (naabu + nmap)
+  -d, --deep            naabu -p 1-10000 instead of -top-ports 1000
+  --fast                raise rate limits (typed FAST confirmation)
+  --force               ignore resume markers
+  --only <phase>        subs|probe_1|permute|brute|probe_2|crawl_subs|
+                        probe_3(=probe)|screens|ports|nmap|summary
+  --dry-run             print the plan; zero network, zero writes but logs
+  --yes                 skip the y/N scope confirmation
+  -q, -h/--help
+EOF
+}
+
+parse_args() {
+  local -a rest=()
+  local a opt
+  while [ $# -gt 0 ]; do
+    a="$1"
+    case "$a" in
+      -H|-o) [ $# -ge 2 ] || { echo "option $a requires an argument" >&2; exit 2; }; rest+=("$a" "$2"); shift 2 ;;
+      -x|--exclude) [ $# -ge 2 ] || { echo "option $a requires an argument" >&2; exit 2; }; EXCLUDE_PATTERNS+=("$2"); shift 2 ;;
+      --exclude=*) EXCLUDE_PATTERNS+=("${a#--exclude=}"); shift ;;
+      --exact-scope) [ $# -ge 2 ] || { echo "--exact-scope requires a file" >&2; exit 2; }; EXACT_SCOPE_FILE="$2"; shift 2 ;;
+      -H1) [ $# -ge 2 ] || { echo "-H1 requires a username" >&2; exit 2; }; add_h1_header "$2" || exit 2; shift 2 ;;
+      -HBB) [ $# -ge 2 ] || { echo "-HBB requires a username" >&2; exit 2; }; add_hbb_header "$2" || exit 2; shift 2 ;;
+      --no-headers) NO_HEADERS=1; shift ;;
+      --permute) PERMUTE=1; shift ;;
+      --permute-wordlist) [ $# -ge 2 ] || { echo "--permute-wordlist requires a file" >&2; exit 2; }; PERMUTE_WORDLIST="$2"; shift 2 ;;
+      --brute) BRUTE=1; shift ;;
+      --brute-wordlist) [ $# -ge 2 ] || { echo "--brute-wordlist requires a file" >&2; exit 2; }; BRUTE_WORDLIST="$2"; shift 2 ;;
+      --fast) FAST=1; shift ;;
+      --force) FORCE=1; shift ;;
+      --deep) DEEP=1; shift ;;
+      --dry-run) DRY_RUN=1; shift ;;
+      --yes) YES=1; shift ;;
+      --only) [ $# -ge 2 ] || { echo "--only requires a phase" >&2; exit 2; }; ONLY="$2"; shift 2 ;;
+      --only=*) ONLY="${a#--only=}"; shift ;;
+      --help) usage; exit 0 ;;
+      --) shift; rest+=("$@"); break ;;
+      *) rest+=("$a"); shift ;;
+    esac
+  done
+
+  set -- ${rest[@]+"${rest[@]}"}
+  OPTIND=1
+  while getopts ":o:H:snpdqh" opt; do
+    case "$opt" in
+      o) OUT_DIR="$OPTARG" ;;
+      H) add_raw_header "$OPTARG" || exit 2 ;;
+      s) SKIP_SCREENS=1 ;;
+      n) SKIP_NMAP=1 ;;
+      p) SKIP_PORTS=1 ;;
+      d) DEEP=1 ;;
+      q) QUIET=1 ;;
+      h) usage; exit 0 ;;
+      :) echo "option -$OPTARG requires an argument" >&2; exit 2 ;;
+      \?) echo "unknown option: -$OPTARG" >&2; usage >&2; exit 2 ;;
+    esac
+  done
+  shift $((OPTIND - 1))
+
+  if [ $# -gt 1 ]; then usage >&2; exit 2; fi
+  if [ $# -eq 1 ]; then TARGET="$1"; fi
+  if [ -z "$TARGET" ] && [ -z "$EXACT_SCOPE_FILE" ]; then usage >&2; exit 2; fi
+
+  # Normalize --only alias and validate.
+  [ "$ONLY" = "probe" ] && ONLY="probe_3"
+  if [ -n "$ONLY" ]; then
+    case "$ONLY" in
+      subs|probe_1|permute|brute|probe_2|crawl_subs|probe_3|screens|ports|nmap|summary) ;;
+      *) echo "invalid --only phase '$ONLY'" >&2; exit 2 ;;
+    esac
+  fi
+}
+
+validate_target() {
+  local t low root labels i wc_idx=-1 lo hi
+  if [ -z "$TARGET" ]; then
+    # --exact-scope with no positional: label from the scope file name.
+    TARGET_TYPE="exactonly"
+    TARGET_LABEL=$(slug "$(basename "${EXACT_SCOPE_FILE%.*}")")
+    return 0
+  fi
+  t=$(printf '%s' "$TARGET" | sed -E 's#^https?://##; s#/+$##')
+  low=$(printf '%s' "$t" | tr '[:upper:]' '[:lower:]')
+
+  if [[ "$low" == */* ]] && cidr_bounds "$low" >/dev/null 2>&1; then
+    read -r lo hi < <(cidr_bounds "$low")
+    if [ $(( hi - lo + 1 )) -gt 1024 ]; then
+      echo "CIDR $low has $(( hi - lo + 1 )) addresses (>1024); narrow it (§5.0.8)" >&2; exit 2
+    fi
+    TARGET_TYPE="cidr"; TARGET="$low"; TARGET_LABEL=$(slug "$low"); return 0
+  fi
+  if is_ipv4 "$low"; then TARGET_TYPE="ip"; TARGET="$low"; TARGET_LABEL=$(slug "$low"); return 0; fi
+
+  # Domain / wildcard
+  if [[ "$low" == *'*'* ]] || [[ "$low" == *'?'* ]]; then
+    IFS='.' read -r -a labels <<<"$low"
+    for i in "${!labels[@]}"; do
+      if [[ "${labels[$i]}" == *'*'* ]] || [[ "${labels[$i]}" == *'?'* ]]; then wc_idx=$i; break; fi
+    done
+    [ "$wc_idx" -ge 0 ] || { echo "invalid target: $low" >&2; exit 2; }
+    root=$(IFS=.; echo "${labels[*]:$((wc_idx+1))}")
+    is_hostname "$root" || { echo "cannot infer a root domain from '$low'" >&2; exit 2; }
+    # a bare leading '*.' is scope shorthand (whole domain); a narrower glob narrows.
+    if [ "$low" != "*.$root" ]; then WILDCARD_GLOB="$low"; fi
+    TARGET_TYPE="domain"; TARGET="$root"; TARGET_LABEL=$(slug "$t"); return 0
+  fi
+
+  low=$(printf '%s' "$low" | sed -E 's#^www\.##')
+  is_hostname "$low" || { echo "invalid domain: $low" >&2; exit 2; }
+  TARGET_TYPE="domain"; TARGET="$low"; TARGET_LABEL=$(slug "$low")
+}
+
+set_paths() {
+  [ -n "$OUT_DIR" ] || OUT_DIR="./recon_target/${TARGET_LABEL}"
+  case "$OUT_DIR" in /*) ;; *) OUT_DIR="$PWD/${OUT_DIR#./}" ;; esac
+  OUT_DIR="${OUT_DIR%/}"
+  ROOT="$OUT_DIR"
+  SUB_DIR="$ROOT/subdomains"
+  RAW_DIR="$SUB_DIR/raw"
+  HIST_DIR="$SUB_DIR/history"
+  URL_DIR="$ROOT/urls"
+  WL_DIR="$ROOT/wordlists"
+  SHOT_DIR="$ROOT/screenshots"
+  PORT_DIR="$ROOT/ports"
+  SCAN_DIR="$ROOT/scans"
+  LOG_DIR="$ROOT/logs"
+  SUM_DIR="$ROOT/summaries"
+  SCOPE_EXACT="$ROOT/scope_exact.txt"
+
+  UNIQUE="$SUB_DIR/unique.txt"
+  AMASS_RAW="$RAW_DIR/amass_raw.txt"
+  ALIVE_HOSTS="$SUB_DIR/alive_hosts.txt"
+  ALIVE_URLS="$SUB_DIR/alive_urls.txt"
+  INDEX_JSON="$SUB_DIR/index.json"
+  DIFF="$SUB_DIR/diff.txt"
+  CUSTOM_WL="$WL_DIR/custom_wordlist.txt"
+  NAABU_OUT="$PORT_DIR/naabu.txt"
+  HOSTS_OPEN="$PORT_DIR/hosts_open.txt"
+  NMAP_OUT="$SCAN_DIR/nmap.txt"
+  SUMMARY="$SUM_DIR/02.summary.txt"
+}
+
+hdr_args() { HDR_ARGS=(); local h; for h in ${CUSTOM_HEADERS[@]+"${CUSTOM_HEADERS[@]}"}; do HDR_ARGS+=(-H "$h"); done; }
+
+run_tool() { # <name> <outfile|-> <cmd...>
+  local name="$1" out="$2" rc; shift 2
+  [ "$out" = "-" ] && out="$LOG_FILE"
+  cmdlog "[$name] $(cmd_str "$@")"
+  say "running: $name"
+  "$@" </dev/null >>"$out" 2>>"$LOG_FILE"; rc=$?
+  [ "$rc" -ne 0 ] && warn "$name exited with status $rc (continuing)"
+  return "$rc"
+}
+
+# ---------------------------------------------------------------------
+# Wrappers (§5.0.10)
+# ---------------------------------------------------------------------
+run_subjs() { # <url_list_file> -> one JS URL per line
+  local f="$1"
+  have subjs || return 0
+  subjs -i "$f" 2>>"$LOG_FILE" || true
+}
+run_golinkfinder() { # <js_url> -> one endpoint per line, exit 0
+  local u="$1"
+  if have golinkfinder; then golinkfinder -d "$u" 2>>"$LOG_FILE" || true
+  elif have GoLinkFinder; then GoLinkFinder -d "$u" 2>>"$LOG_FILE" || true
+  fi
+  return 0
+}
+
+have_httpx() { HTTPX_BIN=""; if have httpx; then HTTPX_BIN="httpx"; elif have httpx-toolkit; then HTTPX_BIN="httpx-toolkit"; fi; [ -n "$HTTPX_BIN" ]; }
+
+# ---------------------------------------------------------------------
+# Scope setup + exact-scope copy/guard
+# ---------------------------------------------------------------------
+setup_scope() {
+  # Unverified-candidates guard on the exact-scope file.
+  if [ -n "$EXACT_SCOPE_FILE" ]; then
+    local d; d=$(dirname "$EXACT_SCOPE_FILE")
+    if [ -f "$d/unverified_candidates.txt" ] && [ "$(basename "$EXACT_SCOPE_FILE")" != "verified_candidates.txt" ]; then
+      die 2 "unverified-candidates guard: only verified_candidates.txt may be used from a 01 output dir"
+    fi
+  fi
+
+  case "$TARGET_TYPE" in
+    ip)   scope_setup_cidr "$TARGET/32" 2>/dev/null || { SCOPE_MODE="cidr"; NET_LO=$(ip2int "$TARGET"); NET_HI=$NET_LO; SCOPE_ROOT="$TARGET"; } ;;
+    cidr) scope_setup_cidr "$TARGET" || die 2 "bad CIDR" ;;
+    *)
+      if [ -n "$EXACT_SCOPE_FILE" ]; then
+        scope_setup_exact "$EXACT_SCOPE_FILE" || die 2 "could not load scope file"
+      elif [ -s "$SCOPE_EXACT" ]; then
+        scope_setup_exact "$SCOPE_EXACT" || die 2 "could not load $SCOPE_EXACT"
+        [ -n "$TARGET" ] && warn "scope_exact.txt present in $ROOT; using exact mode (delete it for regex mode)"
+      elif [ "$TARGET_TYPE" = "domain" ] && [ -n "$TARGET" ]; then
+        scope_setup_regex "$TARGET" "$WILDCARD_GLOB"
+      elif [ "$TARGET_TYPE" = "exactonly" ]; then
+        die 2 "cannot resolve scope: --exact-scope required but not loadable"
+      else
+        die 2 "cannot determine scope"
+      fi ;;
+  esac
+}
+
+# Copy --exact-scope file to <root>/scope_exact.txt (exit 2 if conflicting).
+copy_exact_scope() {
+  [ -n "$EXACT_SCOPE_FILE" ] || return 0
+  if [ -s "$SCOPE_EXACT" ]; then
+    if ! diff -q <(tr -d '\r' < "$EXACT_SCOPE_FILE") <(tr -d '\r' < "$SCOPE_EXACT") >/dev/null 2>&1; then
+      die 2 "a different scope_exact.txt already exists in $ROOT (refusing to overwrite); use --force-scope or clean the dir"
+    fi
+  else
+    cp -f "$EXACT_SCOPE_FILE" "$SCOPE_EXACT"
+  fi
+}
+
+# ---------------------------------------------------------------------
+# Build the host list for exact / IP / CIDR modes (no inference)
+# ---------------------------------------------------------------------
+seed_unique_noninferred() {
+  : > "$UNIQUE"
+  case "$TARGET_TYPE" in
+    ip) printf '%s\n' "$TARGET" > "$UNIQUE" ;;
+    cidr)
+      local lo hi i
+      read -r lo hi < <(cidr_bounds "$TARGET")
+      for (( i=lo; i<=hi; i++ )); do int2ip "$i"; printf '\n'; done > "$UNIQUE" ;;
+    *)
+      # exact mode: the scope hosts themselves
+      printf '%s\n' "${!EXACT_SCOPE_SET[@]}" | scope_filter | usort > "$UNIQUE" ;;
+  esac
+}
+
+inferring() { # 0 (true) if subdomain inference runs (domain + regex mode)
+  [ "$TARGET_TYPE" = "domain" ] && [ "$SCOPE_MODE" = "regex" ]
+}
+
+# ---------------------------------------------------------------------
+# Phase: subs
+# ---------------------------------------------------------------------
+phase_subs() {
+  selected subs || return 0
+  phase_hdr "subs"
+  if resume_ok subs "$UNIQUE"; then return 0; fi
+  begin_phase subs
+  mkdir -p "$SUB_DIR" "$RAW_DIR" "$HIST_DIR"
+
+  if ! inferring; then
+    log "exact/IP/CIDR mode: no subdomain inference; unique.txt is the scope host list"
+    seed_unique_noninferred
+    log "unique hosts: $(count_lines "$UNIQUE")"
+    mark_done subs
+    return 0
+  fi
+
+  local raw="$TMP_DIR/subs_raw.txt" attempted=0 succeeded=0 tmp
+  : > "$raw"
+  hdr_args
+
+  if have findomain; then
+    attempted=$((attempted+1)); tmp="$TMP_DIR/findomain.txt"
+    if findomain -t "$TARGET" -q > "$tmp" 2>>"$LOG_FILE"; then succeeded=$((succeeded+1)); cat "$tmp" >> "$raw"; fi
+  else warn "skipping findomain (not installed)"; fi
+
+  if have assetfinder; then
+    attempted=$((attempted+1)); tmp="$TMP_DIR/assetfinder.txt"
+    if assetfinder --subs-only "$TARGET" > "$tmp" 2>>"$LOG_FILE"; then succeeded=$((succeeded+1)); cat "$tmp" >> "$raw"; fi
+  else warn "skipping assetfinder (not installed)"; fi
+
+  if have subfinder; then
+    attempted=$((attempted+1)); tmp="$TMP_DIR/subfinder.txt"
+    if subfinder -d "$TARGET" -rl "$SUBFINDER_RL" -timeout 30 -silent > "$tmp" 2>>"$LOG_FILE"; then succeeded=$((succeeded+1)); cat "$tmp" >> "$raw"; fi
+  else warn "skipping subfinder (not installed)"; fi
+
+  if have amass; then
+    attempted=$((attempted+1)); tmp="$TMP_DIR/amass.txt"
+    amass enum -d "$TARGET" -timeout 10 > "$TMP_DIR/amass.raw" 2>>"$LOG_FILE" && succeeded=$((succeeded+1))
+    grep -oiE "([a-z0-9_-]+\.)+${TARGET//./\\.}" "$TMP_DIR/amass.raw" 2>/dev/null > "$tmp" || : > "$tmp"
+    cat "$tmp" >> "$raw"
+  else warn "skipping amass (not installed)"; fi
+
+  # crt.sh (third party -> no research headers)
+  if have curl && have jq; then
+    attempted=$((attempted+1)); tmp="$TMP_DIR/crtsh.txt"
+    if curl -sS --max-time 60 "https://crt.sh/?q=%25.${TARGET}&output=json" 2>>"$LOG_FILE" \
+         | jq -r '.[].name_value' 2>/dev/null | sed 's/^\*\.//' > "$tmp"; then
+      [ -s "$tmp" ] && succeeded=$((succeeded+1)); cat "$tmp" >> "$raw"
+    fi
+  else warn "skipping crt.sh (needs curl and jq)"; fi
+
+  # hostnames from urls/all_raw.txt if 04 already ran
+  if [ -s "$URL_DIR/all_raw.txt" ]; then
+    url_to_host < "$URL_DIR/all_raw.txt" >> "$raw"
+    log "harvested hostnames from urls/all_raw.txt"
+  fi
+
+  # amass_raw.txt = union of ALL raw hostnames, lowercased, UNFILTERED
+  tr '[:upper:]' '[:lower:]' < "$raw" | tr -d '\r' | sed -E 's/^\*\.//; s/\.$//' | grep -Ev '^(#|$)' | usort > "$AMASS_RAW"
+  # scope-filtered -> unique.txt (plus the apex)
+  { scope_filter < "$AMASS_RAW"; printf '%s\n' "$TARGET"; } | usort > "$UNIQUE"
+
+  log "subs: $(count_lines "$AMASS_RAW") raw, $(count_lines "$UNIQUE") in-scope unique"
+  if [ "$attempted" -gt 0 ] && [ "$succeeded" -eq 0 ]; then warn "every subs source failed -> subs hard-fails"; HARD_FAIL=1; fi
+  mark_done subs
+}
+
+# ---------------------------------------------------------------------
+# Phase: probe_N (httpx). Re-reads unique.txt; skips re-probe if unchanged.
+# ---------------------------------------------------------------------
+_probe_round() {
+  local round="$1"
+  selected "$round" || return 0
+  phase_hdr "$round (httpx)"
+  if [ ! -s "$UNIQUE" ]; then warn "skipping $round: unique.txt empty"; return 0; fi
+  if ! have_httpx; then warn "skipping $round: httpx not available"; return 0; fi
+  if resume_ok "$round" "$ALIVE_URLS"; then return 0; fi
+
+  # efficiency: skip re-probe if unique.txt unchanged since the last round
+  local sig cur; cur=$(sha1sum "$UNIQUE" | cut -c1-40)
+  sig="$LOG_DIR/.${SCRIPT_ID}.probe_sig"
+  if [ "$round" != "probe_1" ] && [ -f "$sig" ] && [ "$(cat "$sig")" = "$cur" ] && [ "$FORCE" -ne 1 ] && [ -s "$ALIVE_URLS" ]; then
+    log "[=] $round: unique.txt unchanged since last probe; reusing results"
+    mark_done "$round"; return 0
+  fi
+
+  begin_phase "$round"
+  HEADERS_ALLOWED=1; hdr_args
+  : > "$INDEX_JSON"
+  run_tool httpx "/dev/null" "$HTTPX_BIN" -l "$UNIQUE" -rl "$HTTPX_RL" -threads "$HTTPX_THREADS" \
+    -timeout 10 -retries 1 -json -title -tech-detect -status-code -cdn -silent -o "$INDEX_JSON" \
+    ${HDR_ARGS[@]+"${HDR_ARGS[@]}"}
+
+  if [ ! -s "$INDEX_JSON" ]; then warn "httpx produced no output"; : > "$ALIVE_URLS"; : > "$ALIVE_HOSTS"; return 0; fi
+  if have jq; then jq -r '.url // empty' "$INDEX_JSON" 2>/dev/null; else grep -oE '"url":"[^"]*"' "$INDEX_JSON" | cut -d'"' -f4; fi \
+    | tr -d '\r' | grep -Ev '^(#|$)' | url_scope_filter | usort > "$ALIVE_URLS"
+  url_to_host < "$ALIVE_URLS" | usort > "$ALIVE_HOSTS"
+  printf '%s' "$cur" > "$sig"
+  log "$round: $(count_lines "$ALIVE_URLS") alive URLs on $(count_lines "$ALIVE_HOSTS") hosts"
+  [ -s "$ALIVE_URLS" ] && mark_done "$round"
+}
+phase_probe_1() { _probe_round probe_1; }
+phase_probe_2() { _probe_round probe_2; }
+phase_probe_3() { _probe_round probe_3; }
+
+# ---------------------------------------------------------------------
+# Phase: permute (gotator) -- opt-in, domain/regex only
+# ---------------------------------------------------------------------
+phase_permute() {
+  selected permute || return 0
+  phase_hdr "permute"
+  if [ "$PERMUTE" -ne 1 ]; then log "[=] skipped: permute (pass --permute)"; return 0; fi
+  if ! inferring; then log "[=] skipped: permute (exact/IP/CIDR mode)"; return 0; fi
+  if resume_ok permute "$UNIQUE"; then return 0; fi
+  if ! have gotator; then warn "skipping permute: gotator not installed"; return 0; fi
+  local wl="${PERMUTE_WORDLIST:-$PERMUTE_WL_DEFAULT}"
+  [ -s "$wl" ] || { warn "permute wordlist not found: $wl"; return 0; }
+  begin_phase permute
+
+  local cand="$TMP_DIR/gotator.txt"
+  run_tool gotator "$cand" gotator -sub "$UNIQUE" -perm "$wl" -depth 1 -numbers 3 -mindup -adv -md -silent
+  local n; n=$(count_lines "$cand")
+  if [ "$n" -gt 250000 ]; then warn "permute produced $n candidates (>250000); pass a smaller --permute-wordlist"; HARD_FAIL=1; return 0; fi
+  resolve_and_merge "$cand" "permute"
+  mark_done permute
+}
+
+# ---------------------------------------------------------------------
+# Phase: brute (CeWL + SecLists -> dnsx) -- opt-in, domain/regex only
+# ---------------------------------------------------------------------
+phase_brute() {
+  selected brute || return 0
+  phase_hdr "brute"
+  if [ "$BRUTE" -ne 1 ]; then log "[=] skipped: brute (pass --brute)"; return 0; fi
+  if ! inferring; then log "[=] skipped: brute (exact/IP/CIDR mode)"; return 0; fi
+  if resume_ok brute "$UNIQUE"; then return 0; fi
+  mkdir -p "$WL_DIR"
+
+  # (a) CeWL over first 20 alive hosts
+  : > "$CUSTOM_WL"
+  if have cewl && [ -s "$ALIVE_URLS" ]; then
+    HEADERS_ALLOWED=1; hdr_args
+    local -a cewl_h=(); local h
+    for h in ${CUSTOM_HEADERS[@]+"${CUSTOM_HEADERS[@]}"}; do cewl_h+=(-H "$h"); done
+    local url
+    head -n 20 <(usort < "$ALIVE_URLS") | while IFS= read -r url; do
+      [ -n "$url" ] || continue
+      cewl -d 1 -m 4 --lowercase "${cewl_h[@]}" "$url" 2>>"$LOG_FILE"
+      rate_sleep 5
+    done | grep -E '^[a-z0-9-]{2,30}$' >> "$CUSTOM_WL" || true
+    usort < "$CUSTOM_WL" > "$CUSTOM_WL.s" && mv "$CUSTOM_WL.s" "$CUSTOM_WL"
+    log "cewl: $(count_lines "$CUSTOM_WL") custom words"
+  else
+    warn "cewl unavailable or no alive URLs; custom wordlist empty"
+  fi
+
+  # (b) merge custom + SecLists + optional --brute-wordlist
+  local merged="$TMP_DIR/brute_words.txt"
+  { cat "$CUSTOM_WL" 2>/dev/null
+    [ -s "$BRUTE_WL_DEFAULT" ] && cat "$BRUTE_WL_DEFAULT"
+    [ -n "$BRUTE_WORDLIST" ] && [ -s "$BRUTE_WORDLIST" ] && cat "$BRUTE_WORDLIST"
+  } | grep -Ev '^(#|$)' | usort > "$merged"
+  if [ ! -s "$merged" ]; then warn "brute: no wordlist available (need SecLists or --brute-wordlist)"; return 0; fi
+
+  # (c) form <word>.<root>, resolve with dnsx
+  if ! have dnsx; then warn "skipping brute resolution: dnsx not installed"; return 0; fi
+  begin_phase brute
+  local cands="$TMP_DIR/brute_cands.txt"
+  sed "s/\$/.$TARGET/" "$merged" > "$cands"
+  local resolved="$TMP_DIR/brute_resolved.txt"
+  _dnsx_resolve "$cands" > "$resolved"
+  resolve_and_merge "$resolved" "brute"
+  mark_done brute
+}
+
+# dnsx resolve with wildcard handling (§5 02 brute)
+_dnsx_resolve() {
+  local in="$1" out; out=$(mktemp)
+  if dnsx -h 2>&1 | grep -q -- '-wd'; then
+    dnsx -l "$in" -rl "$DNSX_RL" -t "$DNSX_T" -wd "$TARGET" -silent 2>>"$LOG_FILE" > "$out" || true
+  else
+    # two-pass wildcard: resolve 3 random labels; drop candidates whose answers ⊆ W
+    local r w="$TMP_DIR/wildcard_ans.txt"; : > "$w"
+    for r in 1 2 3; do
+      printf '%s.%s\n' "$(tr -dc a-z0-9 </dev/urandom 2>/dev/null | head -c16 || echo rnd$r$RANDOM)" "$TARGET"
+    done | dnsx -rl "$DNSX_RL" -a -resp-only -silent 2>>"$LOG_FILE" | usort >> "$w" || true
+    dnsx -l "$in" -rl "$DNSX_RL" -t "$DNSX_T" -a -resp -silent 2>>"$LOG_FILE" > "$out" || true
+  fi
+  # output hostnames only
+  awk '{print $1}' "$out" | sed -E 's/\[.*$//' | usort
+  rm -f "$out"
+}
+
+# resolve_and_merge <hostname_candidates_file> <label>: scope-filter, merge to unique.txt
+resolve_and_merge() {
+  local in="$1" label="$2" before after
+  before=$(count_lines "$UNIQUE")
+  { cat "$UNIQUE"; scope_filter < "$in"; } | usort > "$UNIQUE.m" && mv "$UNIQUE.m" "$UNIQUE"
+  after=$(count_lines "$UNIQUE")
+  log "$label: unique.txt $before -> $after (+$((after-before)))"
+}
+
+# ---------------------------------------------------------------------
+# Phase: crawl_subs (katana + subjs + golinkfinder; hostnames only)
+# ---------------------------------------------------------------------
+phase_crawl_subs() {
+  selected crawl_subs || return 0
+  phase_hdr "crawl_subs"
+  if ! inferring; then log "[=] skipped: crawl_subs (exact/IP/CIDR mode)"; return 0; fi
+  if [ ! -s "$ALIVE_URLS" ]; then warn "skipping crawl_subs: no alive URLs"; return 0; fi
+  if resume_ok crawl_subs "$UNIQUE"; then return 0; fi
+  if ! have katana && ! have subjs && ! have golinkfinder && ! have GoLinkFinder; then
+    warn "skipping crawl_subs: katana/subjs/golinkfinder all missing"; return 0
+  fi
+  begin_phase crawl_subs
+  HEADERS_ALLOWED=1; hdr_args
+
+  local hosts="$TMP_DIR/crawl_hosts.txt"; : > "$hosts"
+  local scope_re; scope_re=$(_scope_regex_for_katana)
+
+  if have katana; then
+    run_tool katana "$TMP_DIR/katana_sub.txt" katana -list "$ALIVE_URLS" -jc -kf all \
+      -cs "$scope_re" -d 2 -ct 5m -rl "$KATANA_RL" -c "$KATANA_C"  ${HDR_ARGS[@]+"${HDR_ARGS[@]}"}
+    url_to_host < "$TMP_DIR/katana_sub.txt" >> "$hosts" 2>/dev/null || true
+  fi
+  if have subjs; then
+    run_subjs "$ALIVE_URLS" > "$TMP_DIR/subjs.txt" 2>>"$LOG_FILE" || true
+    url_to_host < "$TMP_DIR/subjs.txt" >> "$hosts" 2>/dev/null || true
+  fi
+  if have golinkfinder || have GoLinkFinder; then
+    local jsurl
+    grep -Ei '\.(js|mjs)(\?|$)' "$TMP_DIR/katana_sub.txt" 2>/dev/null | usort | while IFS= read -r jsurl; do
+      run_golinkfinder "$jsurl"
+    done | url_to_host >> "$hosts" 2>/dev/null || true
+  fi
+
+  scope_filter < "$hosts" | usort > "$TMP_DIR/crawl_hosts_scoped.txt"
+  resolve_and_merge "$TMP_DIR/crawl_hosts_scoped.txt" "crawl_subs"
+  mark_done crawl_subs
+}
+
+_scope_regex_for_katana() {
+  # katana -cs matches the FULL URL (https://host/path), so build a URL-shaped regex
+  if [ "$SCOPE_MODE" = "regex" ]; then
+    local d="${SCOPE_ROOT//./\\.}"
+    printf '%s' "^https?://([a-z0-9_]([a-z0-9_-]*[a-z0-9_])?\\.)*${d}(:[0-9]+)?([/?#]|\$)"
+  else
+    local h re="" sep=""
+    for h in "${!EXACT_SCOPE_SET[@]}"; do
+      re="${re}${sep}${h//./\\.}"; sep="|"
+    done
+    printf '%s' "^https?://(${re})(:[0-9]+)?([/?#]|\$)"
+  fi
+}
+
+# ---------------------------------------------------------------------
+# Phase: screens (gowitness)
+# ---------------------------------------------------------------------
+phase_screens() {
+  selected screens || return 0
+  phase_hdr "screens"
+  if [ "$SKIP_SCREENS" -eq 1 ]; then log "[=] skipped: screens (-s)"; return 0; fi
+  if [ ! -s "$ALIVE_URLS" ]; then warn "skipping screens: no alive URLs"; return 0; fi
+  if ! have gowitness; then warn "skipping screens: gowitness not installed"; return 0; fi
+  if resume_ok screens "$SHOT_DIR"; then return 0; fi
+  begin_phase screens
+  mkdir -p "$SHOT_DIR"
+  HEADERS_ALLOWED=1
+
+  local -a args=(scan file -f "$ALIVE_URLS" --screenshot-path "$SHOT_DIR" --threads "$GOW_THREADS" --delay "$GOW_DELAY")
+  if [ "${#CUSTOM_HEADERS[@]}" -gt 0 ]; then
+    if gowitness scan file --help 2>&1 | grep -q -- '--header'; then
+      local h; for h in "${CUSTOM_HEADERS[@]}"; do args+=(--header "$h"); done
+    else
+      warn "gowitness build has no --header flag; skipping screens so no untagged traffic goes out"; return 0
+    fi
+  fi
+  run_tool gowitness - gowitness "${args[@]}"
+  local n; n=$(find "$SHOT_DIR" -type f \( -name '*.png' -o -name '*.jpg' \) 2>/dev/null | wc -l | tr -d ' ')
+  log "screens: $n screenshots"
+  [ "$n" -gt 0 ] && mark_done screens
+}
+
+# ---------------------------------------------------------------------
+# Phase: ports (naabu) + nmap
+# ---------------------------------------------------------------------
+phase_ports() {
+  selected ports || return 0
+  phase_hdr "ports"
+  if [ "$SKIP_PORTS" -eq 1 ]; then log "[=] skipped: ports (-p)"; return 0; fi
+  if [ ! -s "$ALIVE_HOSTS" ]; then warn "skipping ports: no alive hosts"; return 0; fi
+  if ! have naabu; then warn "skipping ports: naabu not installed"; return 0; fi
+  if resume_ok ports "$NAABU_OUT"; then return 0; fi
+  begin_phase ports
+  mkdir -p "$PORT_DIR"
+  : > "$NAABU_OUT"
+  local -a args=(-list "$ALIVE_HOSTS" -rate "$NAABU_RATE" -c "$NAABU_C" -silent -o "$NAABU_OUT")
+  if [ "$DEEP" -eq 1 ]; then args+=(-p 1-10000); else args+=(-top-ports 1000); fi
+  run_tool naabu /dev/null naabu "${args[@]}"
+  grep -E '^[A-Za-z0-9._-]+:[0-9]{1,5}$' "$NAABU_OUT" 2>/dev/null | usort > "$NAABU_OUT.s" && mv "$NAABU_OUT.s" "$NAABU_OUT"
+  sed -E 's/:[0-9]+$//' "$NAABU_OUT" | usort > "$HOSTS_OPEN"
+  log "ports: $(count_lines "$NAABU_OUT") open on $(count_lines "$HOSTS_OPEN") hosts"
+  [ -s "$NAABU_OUT" ] && mark_done ports
+}
+
+phase_nmap() {
+  selected nmap || return 0
+  phase_hdr "nmap"
+  if [ "$SKIP_PORTS" -eq 1 ]; then log "[=] skipped: nmap (-p)"; return 0; fi
+  if [ "$SKIP_NMAP" -eq 1 ]; then log "[=] skipped: nmap (-n)"; return 0; fi
+  if ! have nmap; then warn "skipping nmap: not installed"; return 0; fi
+  if [ ! -s "$NAABU_OUT" ] || [ ! -s "$HOSTS_OPEN" ]; then warn "skipping nmap: no open ports"; return 0; fi
+  if resume_ok nmap "$NMAP_OUT"; then return 0; fi
+  begin_phase nmap
+  mkdir -p "$SCAN_DIR"
+  : > "$NMAP_OUT"
+  local host ports
+  while IFS= read -r host; do
+    [ -n "$host" ] || continue
+    host_in_scope "$host" || { warn "nmap target out of scope: $host"; continue; }
+    ports=$(awk -F: -v h="$host" '$1==h{print $2}' "$NAABU_OUT" | LC_ALL=C sort -nu | paste -sd, -)
+    [ -n "$ports" ] || continue
+    printf '# ==== %s (ports: %s) ====\n' "$host" "$ports" >> "$NMAP_OUT"
+    run_tool nmap "$NMAP_OUT" nmap -sV --version-light -Pn -T3 --max-rate "$NMAP_MAXRATE" -p "$ports" "$host"
+  done < "$HOSTS_OPEN"
+  [ -s "$NMAP_OUT" ] && mark_done nmap
+}
+
+# ---------------------------------------------------------------------
+# Phase: summary (diff then snapshot)
+# ---------------------------------------------------------------------
+phase_summary() {
+  selected summary || return 0
+  phase_hdr "summary"
+  mkdir -p "$SUM_DIR" "$HIST_DIR"
+
+  # diff vs newest history snapshot, then write a new snapshot
+  local prev snap
+  prev=$(ls -1 "$HIST_DIR"/unique.*.txt 2>/dev/null | sort | tail -1)
+  : > "$DIFF"
+  if [ -n "$prev" ] && [ -s "$UNIQUE" ]; then
+    LC_ALL=C comm -13 <(usort < "$prev") <(usort < "$UNIQUE") | sed 's/^/+ /' >> "$DIFF"
+    LC_ALL=C comm -23 <(usort < "$prev") <(usort < "$UNIQUE") | sed 's/^/- /' >> "$DIFF"
+  else
+    [ -s "$UNIQUE" ] && sed 's/^/+ /' "$UNIQUE" >> "$DIFF"
+  fi
+  snap="$HIST_DIR/unique.$(date -u '+%Y%m%dT%H%M%SZ').txt"
+  [ -s "$UNIQUE" ] && cp -f "$UNIQUE" "$snap"
+
+  {
+    printf '%-16s%s\n' "Target:"       "${TARGET:-$EXACT_SCOPE_FILE}"
+    printf '%-16s%s\n' "Scope mode:"   "$SCOPE_MODE"
+    printf '%-16s%s\n' "Unique hosts:" "$(count_lines "$UNIQUE")"
+    printf '%-16s%s\n' "Alive URLs:"   "$(count_lines "$ALIVE_URLS")"
+    printf '%-16s%s\n' "Alive hosts:"  "$(count_lines "$ALIVE_HOSTS")"
+    printf '%-16s%s\n' "Open ports:"   "$(count_lines "$NAABU_OUT")"
+    printf '%-16s%s\n' "Diff new/gone:" "$(grep -c '^+' "$DIFF" 2>/dev/null || echo 0)/$(grep -c '^-' "$DIFF" 2>/dev/null || echo 0)"
+    printf '%-16s%s\n' "Target root:"  "$ROOT"
+  } > "$SUMMARY"
+  while IFS= read -r l; do log "$l"; done < "$SUMMARY"
+}
+
+phase_hdr() { _emit "$C_CYN" "# ---- Phase: $* ----"; }
+
+# ---------------------------------------------------------------------
+# Dry run
+# ---------------------------------------------------------------------
+do_dry_run() {
+  say "DRY RUN -- no network, no writes (except logs). Plan:"
+  say "  target:     ${TARGET:-<exact-scope only>} (type: $TARGET_TYPE)"
+  say "  scope mode: $SCOPE_MODE  root/file: $SCOPE_ROOT  exclusions: ${#EXCLUDE_PATTERNS[@]}"
+  say "  output:     $ROOT"
+  local p runs
+  for p in "${PHASES[@]}"; do
+    runs="will run"
+    case "$p" in
+      permute) [ "$PERMUTE" -eq 1 ] && inferring || runs="skipped (opt-in / mode)" ;;
+      brute)   [ "$BRUTE" -eq 1 ] && inferring || runs="skipped (opt-in / mode)" ;;
+      subs|crawl_subs) inferring || runs="skipped (exact/IP/CIDR mode)" ;;
+      screens) [ "$SKIP_SCREENS" -eq 0 ] || runs="skipped (-s)" ;;
+      nmap)    { [ "$SKIP_NMAP" -eq 0 ] && [ "$SKIP_PORTS" -eq 0 ]; } || runs="skipped (-n/-p)" ;;
+      ports)   [ "$SKIP_PORTS" -eq 0 ] || runs="skipped (-p)" ;;
+    esac
+    [ -n "$ONLY" ] && [ "$ONLY" != "$p" ] && runs="skipped (--only $ONLY)"
+    say "  phase $p: $runs"
+  done
+  say "  current unique.txt: $([ -s "$UNIQUE" ] && count_lines "$UNIQUE" || echo 'n/a (first run)')"
+  say "  rates: subfinder -rl $SUBFINDER_RL | httpx -rl $HTTPX_RL -threads $HTTPX_THREADS | naabu -rate $NAABU_RATE | gowitness --delay $GOW_DELAY | dnsx -rl $DNSX_RL | katana -rl $KATANA_RL$([ "$FAST" -eq 1 ] && echo '  (FAST)')"
+}
+
+apply_fast() {
+  SUBFINDER_RL=20; HTTPX_RL=50; HTTPX_THREADS=50; NAABU_RATE=500; NAABU_C=25
+  GOW_THREADS=5; GOW_DELAY=1; NMAP_MAXRATE=200; DNSX_RL=200; KATANA_RL=30
+}
+
+preflight() {
+  MISSING_TOOLS=()
+  # subs is multi-source; the active phases drive which tools matter.
+  if selected subs && inferring && ! resume_ok subs "$UNIQUE"; then
+    need_tools source findomain assetfinder subfinder amass curl || true
+  fi
+  if { selected probe_1 || selected probe_2 || selected probe_3; }; then
+    have_httpx || { MISSING_TOOLS+=("core: httpx"); }
+  fi
+  local m
+  for m in ${MISSING_TOOLS[@]+"${MISSING_TOOLS[@]}"}; do warn "preflight: $m"; done
+  # httpx is core for probing; if truly absent and probing selected, exit 2 (unless dry-run)
+  if { selected probe_1 || selected probe_2 || selected probe_3; } && ! have_httpx && [ "$DRY_RUN" -ne 1 ]; then
+    die 2 "preflight: httpx (core for probing) is missing; not installing anything"
+  fi
+}
+
+main() {
+  parse_args "$@"
+  init_colors
+  validate_target
+  set_paths
+  setup_scope
+
+  [ "$FAST" -eq 1 ] && apply_fast
+
+  mkdir -p "$ROOT" "$LOG_DIR" || die 2 "cannot create $ROOT"
+  LOG_FILE="$LOG_DIR/02.run.log"
+  : >> "$LOG_FILE"; LOG_READY=1
+  printf '\n===== 02-subdomain-recon.sh %s run started %s =====\n' "$VERSION" "$(date '+%Y-%m-%d %H:%M:%S')" >> "$LOG_FILE"
+  local l; for l in ${PRELOG[@]+"${PRELOG[@]}"}; do printf '%s\n' "$l" >> "$LOG_FILE"; done
+
+  build_headers
+  log "target: ${TARGET:-<exact>} ($TARGET_TYPE) | scope: $SCOPE_MODE | root: $ROOT | mode: $([ "$FAST" -eq 1 ] && echo FAST || echo conservative)"
+  [ "${#EXCLUDE_PATTERNS[@]}" -gt 0 ] && log "excluding (${#EXCLUDE_PATTERNS[@]}): ${EXCLUDE_PATTERNS[*]}"
+
+  if [ "$DRY_RUN" -eq 1 ]; then do_dry_run; exit 0; fi
+
+  TMP_DIR=$(mktemp -d); trap 'rm -rf "$TMP_DIR"' EXIT
+
+  # scope confirmation (before first request to the target)
+  if ! confirm_yn "Scope: mode=$SCOPE_MODE root/file=$SCOPE_ROOT exclusions=${#EXCLUDE_PATTERNS[@]}. Proceed? [y/N]"; then
+    die 2 "scope not confirmed"
+  fi
+  if [ "$FAST" -eq 1 ]; then
+    confirm_typed "FAST" "Fast mode raises rate limits and may violate program rules. Type FAST to confirm:" || die 2 "fast mode not confirmed"
+  fi
+
+  mkdir -p "$SUB_DIR" "$RAW_DIR" "$HIST_DIR" "$URL_DIR" "$WL_DIR" "$SHOT_DIR" "$PORT_DIR" "$SCAN_DIR" "$SUM_DIR" \
+    || die 2 "cannot create output dirs under $ROOT"
+  copy_exact_scope
+  preflight
+
+  phase_subs
+  phase_probe_1
+  phase_permute
+  phase_brute
+  phase_probe_2
+  phase_crawl_subs
+  phase_probe_3
+  phase_screens
+  phase_ports
+  phase_nmap
+  local ONLY_SAVE="$ONLY"; ONLY=""
+  phase_summary
+  ONLY="$ONLY_SAVE"
+
+  [ "$HARD_FAIL" -eq 1 ] && exit 1
+  exit 0
+}
+
+main "$@"
+exit 0

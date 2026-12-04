@@ -1,0 +1,1 @@
+https://app.weekmate.in/src/layout/AdminLayout.js

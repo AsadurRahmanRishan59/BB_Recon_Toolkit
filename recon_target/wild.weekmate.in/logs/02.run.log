@@ -1,0 +1,228 @@
+
+===== 02-subdomain-recon.sh 2.1.0 run started 2026-12-04 17:26:24 =====
+[17:26:24] custom headers: suppressed (--no-headers)
+[17:26:24] target: weekmate.in (domain) | scope: regex | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in | mode: conservative
+[17:26:24] DRY RUN -- no network, no writes (except logs). Plan:
+[17:26:24]   target:     weekmate.in (type: domain)
+[17:26:24]   scope mode: regex  root/file: weekmate.in  exclusions: 0
+[17:26:24]   output:     /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in
+[17:26:24]   phase subs: will run
+[17:26:24]   phase probe_1: will run
+[17:26:24]   phase permute: skipped (opt-in / mode)
+[17:26:24]   phase brute: skipped (opt-in / mode)
+[17:26:24]   phase probe_2: will run
+[17:26:24]   phase crawl_subs: will run
+[17:26:24]   phase probe_3: will run
+[17:26:24]   phase screens: will run
+[17:26:24]   phase ports: will run
+[17:26:24]   phase nmap: will run
+[17:26:24]   phase summary: will run
+[17:26:24]   current unique.txt: n/a (first run)
+[17:26:24]   rates: subfinder -rl 5 | httpx -rl 10 -threads 10 | naabu -rate 100 | gowitness --delay 3 | dnsx -rl 50 | katana -rl 3
+
+===== 02-subdomain-recon.sh 2.1.0 run started 2026-12-04 17:48:09 =====
+[17:48:09] custom headers: suppressed (--no-headers)
+[17:48:09] target: weekmate.in (domain) | scope: regex | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in | mode: conservative
+[17:48:11] # ---- Phase: subs ----
+
+The enumeration has finished
+[17:51:42] harvested hostnames from urls/all_raw.txt
+[17:51:42] subs: 64 raw, 64 in-scope unique
+[17:51:42] # ---- Phase: probe_1 (httpx) ----
+[17:51:42] CMD: [httpx] httpx -l /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in/subdomains/unique.txt -rl 10 -threads 10 -timeout 10 -retries 1 -json -title -tech-detect -status-code -cdn -silent -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in/subdomains/index.json
+[17:51:42] running: httpx
+[17:51:52] probe_1: 49 alive URLs on 49 hosts
+[17:51:52] # ---- Phase: permute ----
+[17:51:52] CMD: [gotator] gotator -sub /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in/subdomains/unique.txt -perm /home/rishan/permute-env.txt -depth 1 -numbers 3 -mindup -adv -md -silent
+[17:51:52] running: gotator
+[WRN] 97 domains failed to resolve (consider increasing -retry or reducing -threads)
+[18:03:11] permute: 25361 candidates → 21 resolve (dnsx -wd)
+[18:03:11] permute: unique.txt 64 -> 64 (+0)
+[18:03:11] # ---- Phase: brute ----
+[18:03:37] cewl: 273 custom words
+[18:05:42] brute: unique.txt 64 -> 65 (+1)
+[18:05:42] # ---- Phase: probe_2 (httpx) ----
+[18:05:42] CMD: [httpx] httpx -l /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in/subdomains/unique.txt -rl 10 -threads 10 -timeout 10 -retries 1 -json -title -tech-detect -status-code -cdn -silent -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in/subdomains/index.json
+[18:05:42] running: httpx
+[18:05:52] probe_2: 50 alive URLs on 50 hosts
+[18:05:52] # ---- Phase: crawl_subs ----
+[18:05:52] CMD: [katana] katana -list /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in/subdomains/alive_urls.txt -jc -kf robotstxt -cs \^https\?://\(\[a-z0-9_\]\(\[a-z0-9_-\]\*\[a-z0-9_\]\)\?\\.\)\*weekmate\\.in\(:\[0-9\]+\)\?\(\[/\?#\]\|\$\) -d 3 -ct 5m -timeout 15 -rl 3 -c 2
+[18:05:52] running: katana
+
+   __        __                
+  / /_____ _/ /____ ____  ___ _
+ /  '_/ _  / __/ _  / _ \/ _  /
+/_/\_\\_,_/\__/\_,_/_//_/\_,_/							 
+
+		projectdiscovery.io
+
+[[34mINF[0m] Current katana version v1.9.0 ([92mlatest[0m)
+[[34mINF[0m] Started standard crawling for => https://dev-taskhub-ai.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://todo.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://todo-socket.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://www.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://dev-crm.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://task-socket.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://weekmate-crm-ai.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://dev-superadmin.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://app.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://dev-realestate-crm.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://dev-taskhub.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://dev-weekmate-whatsappbot.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://econnect.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://email.mg.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://dev-weekmatehrms-ai.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://econnect-socket.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://email.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://partners.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://pms-socket.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://proposal.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://staging-hrms.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://taskhub-ai.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://dev-task.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://help.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://proposal-socket.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://weekmatehrms-ai.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://www.hrms.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://dev-app.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://dev-crm-socket.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://stage-payroll.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://task.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://weekmate.in
+[[34mINF[0m] Started standard crawling for => https://crm.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://leads.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://payroll.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://superadmin.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://dev-payroll.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://imanage.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://dev-taskhub-socket.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://staging-payroll.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://taskhub.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://ambit.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://asset-tracking.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://dev-solar.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://dev-w-crm.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://hrms.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://notetaker.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://pms.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://taskhub-socket.weekmate.in
+[[34mINF[0m] Started standard crawling for => https://dev-hrms.weekmate.in
+[[34mINF[0m] Crawl completed in 10m 7s. 21325 endpoints found.
+[18:16:12] GoLinkFinder: 200 prioritized JS files; workers=4 delay=1s per-file=15s total=300s
+[18:17:59] GoLinkFinder: completed=200 timed_out=0 failed=0 endpoint_hosts=3
+[18:18:00] crawl_subs: unique.txt 65 -> 65 (+0)
+[18:18:00] crawl_subs evidence: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in/urls/crawl_subs (hostname candidates are not HTTP-confirmed until probe_3)
+[18:18:00] # ---- Phase: probe_3 (httpx) ----
+[18:18:00] [=] probe_3: unique.txt unchanged since last probe; reusing results
+[18:18:00] # ---- Phase: screens ----
+[18:18:00] CMD: [gowitness] gowitness scan file -f /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in/subdomains/alive_urls.txt --screenshot-path /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in/screenshots --threads 2 --delay 3
+[18:18:00] running: gowitness
+2026/12/04 18:18:00 WARN no writers have been configured. to persist probe results, add writers using --write-* flags
+2026/12/04 18:18:11 INFO result 🤖 target=https://ambit.weekmate.in:443 status-code=200 title="Welcome to HRMS Portal" have-screenshot=true
+2026/12/04 18:18:15 INFO result 🤖 target=https://app.weekmate.in:443 status-code=200 title="Welcome to WeekMate Portal" have-screenshot=true
+2026/12/04 18:18:16 INFO result 🤖 target=https://asset-tracking.weekmate.in:443 status-code=200 title="Weekmate Asset Tracking" have-screenshot=true
+2026/12/04 18:18:23 INFO result 🤖 target=https://dev-app.weekmate.in:443 status-code=200 title="Welcome to WeekMate Portal" have-screenshot=true
+2026/12/04 18:18:24 INFO result 🤖 target=https://crm.weekmate.in:443 status-code=200 title="Welcome to WeekMate CRM Portal" have-screenshot=true
+2026/12/04 18:18:27 INFO result 🤖 target=https://dev-crm-socket.weekmate.in:443 status-code=503 title="503 Service Unavailable" have-screenshot=true
+2026/12/04 18:18:35 INFO result 🤖 target=https://dev-hrms.weekmate.in:443 status-code=200 title="Welcome to WeekMate HRMS Portal" have-screenshot=true
+2026/12/04 18:18:48 INFO result 🤖 target=https://dev-payroll.weekmate.in:443 status-code=200 title="Welcome to Weekmate Payroll" have-screenshot=true
+2026/12/04 18:19:25 INFO result 🤖 target=https://dev-crm.weekmate.in:443 status-code=200 title="" have-screenshot=false
+2026/12/04 18:19:49 INFO result 🤖 target=https://dev-realestate-crm.weekmate.in:443 status-code=200 title="" have-screenshot=false
+2026/12/04 18:19:55 INFO result 🤖 target=https://dev-superadmin.weekmate.in:443 status-code=200 title="Welcome to WeekMate Portal" have-screenshot=true
+2026/12/04 18:20:02 INFO result 🤖 target=https://dev-task.weekmate.in:443 status-code=200 title="Welcome to TaskHub Portal" have-screenshot=true
+2026/12/04 18:20:06 INFO result 🤖 target=https://dev-taskhub-ai.weekmate.in:443 status-code=503 title="503 Service Unavailable" have-screenshot=true
+2026/12/04 18:20:11 INFO result 🤖 target=https://dev-taskhub-socket.weekmate.in:443 status-code=503 title="503 Service Unavailable" have-screenshot=true
+2026/12/04 18:20:15 INFO result 🤖 target=https://dev-taskhub.weekmate.in:443 status-code=503 title="503 Service Unavailable" have-screenshot=true
+2026/12/04 18:20:20 INFO result 🤖 target=https://dev-w-crm.weekmate.in:443 status-code=503 title="503 Service Unavailable" have-screenshot=true
+2026/12/04 18:20:24 INFO result 🤖 target=https://dev-weekmate-whatsappbot.weekmate.in:443 status-code=404 title=Error have-screenshot=true
+2026/12/04 18:20:26 INFO result 🤖 target=https://dev-solar.weekmate.in:443 status-code=200 title="" have-screenshot=false
+2026/12/04 18:20:31 INFO result 🤖 target=https://dev-weekmatehrms-ai.weekmate.in:443 status-code=200 title="Apache2 Ubuntu Default Page: It works" have-screenshot=true
+2026/12/04 18:20:31 INFO result 🤖 target=https://econnect-socket.weekmate.in:443 status-code=404 title=Error have-screenshot=true
+2026/12/04 18:20:35 INFO result 🤖 target=https://econnect.weekmate.in:443 status-code=200 title="Welcome to Elsner e-Connect Portal" have-screenshot=true
+2026/12/04 18:20:36 INFO result 🤖 target=https://email.mg.weekmate.in:80 status-code=404 title="" have-screenshot=true
+2026/12/04 18:20:40 INFO result 🤖 target=https://email.mg.weekmate.in:443 status-code=404 title="" have-screenshot=true
+2026/12/04 18:20:45 INFO result 🤖 target=https://email.weekmate.in:443 status-code=200 title="Welcome to Weekmate Email Campaign Portal | Please login" have-screenshot=true
+2026/12/04 18:20:48 INFO result 🤖 target=https://help.weekmate.in:443 status-code=200 title="WeekMate Cares | Home" have-screenshot=true
+2026/12/04 18:20:52 INFO result 🤖 target=https://imanage.weekmate.in:443 status-code=503 title="503 Service Unavailable" have-screenshot=true
+2026/12/04 18:20:56 INFO result 🤖 target=https://hrms.weekmate.in:443 status-code=200 title="Welcome to WeekMate HRMS Portal" have-screenshot=true
+2026/12/04 18:20:57 INFO result 🤖 target=https://leads.weekmate.in:443 status-code=503 title="503 Service Unavailable" have-screenshot=true
+2026/12/04 18:21:03 INFO result 🤖 target=https://notetaker.weekmate.in:443 status-code=200 title="Meeting Recordings" have-screenshot=true
+2026/12/04 18:21:05 INFO result 🤖 target=https://partners.weekmate.in:443 status-code=200 title="Welcome to Weekmate Reseller Portal" have-screenshot=true
+2026/12/04 18:21:10 INFO result 🤖 target=https://pms-socket.weekmate.in:443 status-code=503 title="503 Service Unavailable" have-screenshot=true
+2026/12/04 18:21:14 INFO result 🤖 target=https://pms.weekmate.in:443 status-code=200 title="" have-screenshot=true
+2026/12/04 18:21:19 INFO result 🤖 target=https://payroll.weekmate.in:443 status-code=200 title="Welcome to Weekmate Payroll" have-screenshot=true
+2026/12/04 18:21:24 INFO result 🤖 target=https://stage-payroll.weekmate.in:443 status-code=503 title="503 Service Unavailable" have-screenshot=true
+2026/12/04 18:21:27 INFO result 🤖 target=https://proposal.weekmate.in:443 status-code=200 title="WeekMate Proposals" have-screenshot=true
+2026/12/04 18:21:41 INFO result 🤖 target=https://staging-payroll.weekmate.in:443 status-code=200 title="Welcome to Weekmate Payroll" have-screenshot=true
+2026/12/04 18:21:41 INFO result 🤖 target=https://staging-hrms.weekmate.in:443 status-code=200 title="Welcome to WeekMate HRMS Portal" have-screenshot=true
+2026/12/04 18:21:47 INFO result 🤖 target=https://task-socket.weekmate.in:443 status-code=404 title=Error have-screenshot=true
+2026/12/04 18:21:53 INFO result 🤖 target=https://superadmin.weekmate.in:443 status-code=200 title="Welcome to WeekMate Portal" have-screenshot=true
+2026/12/04 18:21:56 INFO result 🤖 target=https://task.weekmate.in:443 status-code=200 title="Welcome to TaskHub Portal" have-screenshot=true
+2026/12/04 18:21:58 INFO result 🤖 target=https://taskhub-ai.weekmate.in:443 status-code=404 title=Error have-screenshot=true
+2026/12/04 18:22:02 INFO result 🤖 target=https://taskhub-socket.weekmate.in:443 status-code=404 title=Error have-screenshot=true
+2026/12/04 18:22:07 INFO result 🤖 target=https://todo-socket.weekmate.in:443 status-code=503 title="503 Service Unavailable" have-screenshot=true
+2026/12/04 18:22:07 INFO result 🤖 target=https://taskhub.weekmate.in:443 status-code=200 title="Welcome to Taskhub Portal" have-screenshot=true
+2026/12/04 18:22:13 INFO result 🤖 target=https://todo.weekmate.in:443 status-code=503 title="503 Service Unavailable" have-screenshot=true
+2026/12/04 18:22:13 INFO result 🤖 target=https://weekmate-crm-ai.weekmate.in:443 status-code=404 title=Error have-screenshot=true
+2026/12/04 18:22:20 INFO result 🤖 target=https://weekmatehrms-ai.weekmate.in:443 status-code=200 title="Apache2 Ubuntu Default Page: It works" have-screenshot=true
+2026/12/04 18:22:28 INFO result 🤖 target=https://www.hrms.weekmate.in:443 status-code=200 title="Welcome to WeekMate HRMS Portal" have-screenshot=true
+2026/12/04 18:22:57 INFO result 🤖 target=https://www.weekmate.in:443 status-code=200 title="AI-driven HRMS, CRM & Project Management solutions - WeekMate" have-screenshot=true
+2026/12/04 18:22:57 INFO result 🤖 target=https://weekmate.in:443 status-code=200 title="AI-driven HRMS, CRM & Project Management solutions - WeekMate" have-screenshot=true
+[18:22:57] screens: 47 screenshots
+[18:22:57] # ---- Phase: ports ----
+[18:22:57] CMD: [naabu] naabu -list /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in/subdomains/alive_hosts.txt -rate 100 -c 10 -silent -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in/ports/naabu.txt -top-ports 1000
+[18:22:57] running: naabu
+[18:25:37] ports: 39067 open on 49 hosts
+[18:25:37] # ---- Phase: nmap ----
+[18:25:37] [!] nmap skipped: dev-weekmatehrms-ai.weekmate.in reported 800/1000 ports (80.0%), consistent with WAF/tarpit false positives; see /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in/ports/waf_suspicion.txt
+[18:25:37] # ---- Phase: summary ----
+[18:25:37] Target:         weekmate.in
+[18:25:37] Scope mode:     regex
+[18:25:37] Unique hosts:   65
+[18:25:37] Alive URLs:     50
+[18:25:37] Alive hosts:    50
+[18:25:37] Screenshots:    47
+[18:25:37] Open ports:     39067
+[18:25:37] Diff new/gone:  65/0
+[18:25:37] Target root:    /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in
+
+===== 02-subdomain-recon.sh 2.1.0 run started 2026-12-04 23:26:46 =====
+[23:26:46] custom headers: suppressed (--no-headers)
+[23:26:46] target: weekmate.in (domain) | scope: regex | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in | mode: conservative
+[23:26:48] # ---- Phase: ports ----
+[23:26:48] ports stage 1: naabu -top-ports 100 on all 50 hosts
+[23:26:49] CMD: [naabu] naabu -list /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in/subdomains/alive_hosts.txt -top-ports 100 -rate 100 -c 10 -silent -o /tmp/tmp.tXgEoq5aqt/naabu_fast.txt
+[23:26:49] running: naabu
+[23:27:10] ports classify: 1 clean, 49 WAF-suspicious (of 50 hosts)
+[23:27:10] [!] ports: 49 host(s) classified as WAF/tarpit, full scan skipped; see /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in/ports/waf_suspicion.txt
+[23:27:10] ports stage 2: naabu (1000) on 1 clean host(s)
+[23:27:10] CMD: [naabu] naabu -list /tmp/tmp.tXgEoq5aqt/hosts_clean.txt -top-ports 1000 -rate 100 -c 10 -silent -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in/ports/naabu.txt
+[23:27:10] running: naabu
+[23:27:43] ports: 158 open on 1 hosts
+[23:27:43] # ---- Phase: summary ----
+[23:27:43] Target:         weekmate.in
+[23:27:43] Scope mode:     regex
+[23:27:43] Unique hosts:   65
+[23:27:43] Alive URLs:     50
+[23:27:43] Alive hosts:    50
+[23:27:43] Screenshots:    47
+[23:27:43] Open ports:     158
+[23:27:43] Diff new/gone:  0/0
+[23:27:43] Target root:    /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in
+
+===== 02-subdomain-recon.sh 2.1.0 run started 2026-12-04 23:28:34 =====
+[23:28:34] custom headers: suppressed (--no-headers)
+[23:28:34] target: weekmate.in (domain) | scope: regex | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in | mode: conservative
+[23:28:36] # ---- Phase: nmap ----
+[23:28:36] CMD: [nmap] nmap -sV --version-light -Pn -T3 --max-rate 50 -p 1\,3\,4\,6\,17\,32\,33\,42\,43\,82\,83\,84\,85\,89\,90\,99\,554\,888\,898\,900\,901\,903\,990\,1026\,1035\,1053\,1054\,1055\,1056\,1058\,1059\,1061\,1062\,1063\,1064\,1083\,1095\,1096\,1097\,1141\,1145\,1183\,1185\,1187\,1192\,1198\,1322\,1328\,133...\[truncated\] dev-solar.weekmate.in
+[23:28:36] running: nmap
+[23:32:55] # ---- Phase: summary ----
+[23:32:55] Target:         weekmate.in
+[23:32:55] Scope mode:     regex
+[23:32:55] Unique hosts:   65
+[23:32:55] Alive URLs:     50
+[23:32:55] Alive hosts:    50
+[23:32:55] Screenshots:    47
+[23:32:55] Open ports:     158
+[23:32:55] Diff new/gone:  0/0
+[23:32:55] Target root:    /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in

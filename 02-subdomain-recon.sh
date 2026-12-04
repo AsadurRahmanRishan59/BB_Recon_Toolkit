@@ -18,7 +18,7 @@
 
 set -uo pipefail
 
-VERSION="2.0.0"
+VERSION="2.1.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./reconlib.sh
 . "$SCRIPT_DIR/reconlib.sh"
@@ -32,7 +32,18 @@ NAABU_RATE=100; NAABU_C=10
 GOW_THREADS=2; GOW_DELAY=3
 NMAP_MAXRATE=50
 DNSX_RL=50; DNSX_T=20
-KATANA_RL=10; KATANA_C=5
+KATANA_RL=3; KATANA_C=2
+
+# crawl_subs GoLinkFinder limits (override per run with environment variables):
+# GLF_MAX=200 GLF_TIMEOUT=15 GLF_PAR=4 GLF_DELAY=1 GLF_TOTAL=300
+# GLF_DELAY = per-worker pause after each request. Effective sustained rate
+# ≈ GLF_PAR / GLF_DELAY req/s. For TLS-sensitive targets use
+# GLF_PAR=2 GLF_DELAY=1 (~0.8 req/s) or GLF_PAR=1 GLF_DELAY=2 (~0.5 req/s).
+# Port scan staging (override per run with environment variables):
+# NAABU_FAST_PORTS=100       stage-1 classifier port count
+# NAABU_FULL_TOP_PORTS=1000  stage-2 top-ports count (clean hosts only)
+# NMAP_WAF_RATIO=0.50        ratio threshold for WAF classification
+# NMAP_WAF_MIN_PORTS=20      minimum open ports to qualify as WAF
 
 TARGET=""
 TARGET_TYPE=""          # domain | ip | cidr
@@ -240,8 +251,8 @@ run_tool() { # <name> <outfile|-> <cmd...>
 # ---------------------------------------------------------------------
 run_subjs() { # <url_list_file> -> one JS URL per line
   local f="$1"
-  have subjs || return 0
-  subjs -i "$f" 2>>"$LOG_FILE" || true
+  have subjs || return 127
+  subjs -i "$f" 2>>"$LOG_FILE"
 }
 run_golinkfinder() { # <js_url> -> one endpoint per line, exit 0
   local u="$1"
@@ -522,8 +533,180 @@ resolve_and_merge() {
 }
 
 # ---------------------------------------------------------------------
-# Phase: crawl_subs (katana + subjs + golinkfinder; hostnames only)
+# Phase: crawl_subs (Katana + Subjs + bounded GoLinkFinder intelligence)
 # ---------------------------------------------------------------------
+
+# Build a prioritized, deterministic JS inventory from Katana and Subjs.
+# The inventory is restricted to URLs whose hosts pass the active scope.
+_crawl_build_js_inventory() {
+  local katana_file="$1" subjs_file="$2" alive_file="$3"
+  local inventory="$4" nul_list="$5" cap="$6"
+  python3 - "$katana_file" "$subjs_file" "$alive_file" "$inventory" "$nul_list" "$cap" <<'PYJS'
+import re, sys
+from urllib.parse import urlsplit, urlunsplit
+
+katana, subjs, alive, inventory, nul_list, cap_s = sys.argv[1:]
+cap = max(1, int(cap_s))
+
+def lines(path):
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            return [x.strip() for x in f if x.strip()]
+    except OSError:
+        return []
+
+def norm_url(raw):
+    raw = raw.strip().strip('"\'<>(),;')
+    if raw.startswith('//'):
+        raw = 'https:' + raw
+    try:
+        p = urlsplit(raw)
+        if p.scheme.lower() not in ('http', 'https') or not p.hostname:
+            return None
+        host = p.hostname.encode('idna').decode('ascii').lower().rstrip('.')
+        if not host:
+            return None
+        netloc = host
+        if p.port:
+            netloc += ':' + str(p.port)
+        return urlunsplit((p.scheme.lower(), netloc, p.path or '/', p.query, ''))
+    except (ValueError, UnicodeError):
+        return None
+
+alive_hosts = set()
+for raw in lines(alive):
+    u = norm_url(raw)
+    if u:
+        alive_hosts.add(urlsplit(u).hostname)
+
+items = {}
+for source, path in (('katana', katana), ('subjs', subjs)):
+    for raw in lines(path):
+        u = norm_url(raw)
+        if not u:
+            continue
+        p = urlsplit(u)
+        if not re.search(r'\.(?:js|mjs)$', p.path, re.I):
+            continue
+        host = p.hostname
+        score = 100 if host in alive_hosts else 0
+        low = p.path.lower()
+        if re.search(r'(?:^|[/_.-])(config|runtime|environment|manifest|api)(?:[/_.-]|$)', low):
+            score += 25
+        if re.search(r'(?:auth|login|account|checkout|payment|profile|admin)', low):
+            score += 15
+        if re.search(r'/(?:vendor|vendors|node_modules|polyfills?)/', low):
+            score -= 20
+        # Locale variants are deliberately retained; filenames alone do not
+        # prove that language bundles contain equivalent intelligence.
+        if u not in items:
+            items[u] = [score, set()]
+        items[u][0] = max(items[u][0], score)
+        items[u][1].add(source)
+
+ranked = sorted(items.items(), key=lambda kv: (-kv[1][0], kv[0]))[:cap]
+with open(inventory, 'w', encoding='utf-8') as out, open(nul_list, 'wb') as nul:
+    for url, (score, sources) in ranked:
+        out.write(f"{score}\t{','.join(sorted(sources))}\t{url}\n")
+        nul.write(url.encode('utf-8') + b'\0')
+PYJS
+}
+
+# Convert absolute/protocol-relative URLs in GoLinkFinder output into
+# hostname candidates while retaining source-JS and endpoint provenance.
+_crawl_extract_endpoint_hosts() {
+  local jobs_dir="$1" endpoints_out="$2" hosts_out="$3" evidence_out="$4"
+  python3 - "$jobs_dir" "$endpoints_out" "$hosts_out" "$evidence_out" <<'PYURL'
+import glob, ipaddress, os, re, sys
+from urllib.parse import urlsplit
+
+jobs, endpoints_out, hosts_out, evidence_out = sys.argv[1:]
+url_re = re.compile(r'(?i)(?:https?://|wss?://|//)[^\s\"\'<>\\]+')
+endpoints, evidence, hosts = set(), set(), set()
+
+def valid_host(host):
+    if not host:
+        return None
+    host = host.rstrip('.').lower()
+    try:
+        return str(ipaddress.ip_address(host))
+    except ValueError:
+        try:
+            host = host.encode('idna').decode('ascii')
+        except UnicodeError:
+            return None
+        # Single-label strings are almost always malformed URL extractions
+        # (e.g. "//foo/bar" → host "foo"), never useful scope candidates.
+        if '.' not in host:
+            return None
+        if len(host) > 253 or not re.fullmatch(r'(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*', host):
+            return None
+        return host
+
+for rawfile in sorted(glob.glob(os.path.join(jobs, 'job.*', 'raw.txt'))):
+    job = os.path.dirname(rawfile)
+    try:
+        source = open(os.path.join(job, 'source_url.txt'), encoding='utf-8', errors='replace').read().strip()
+        data = open(rawfile, encoding='utf-8', errors='replace').read().replace(r'\/', '/')
+    except OSError:
+        continue
+    for match in url_re.findall(data):
+        candidate = match.rstrip('.,;:!?)]}')
+        if candidate.startswith('//'):
+            candidate = 'https:' + candidate
+        try:
+            parsed = urlsplit(candidate)
+            if parsed.scheme.lower() not in ('http', 'https', 'ws', 'wss'):
+                continue
+            host = valid_host(parsed.hostname)
+            if not host:
+                continue
+        except ValueError:
+            continue
+        endpoints.add(candidate)
+        hosts.add(host)
+        evidence.add((host, source, candidate))
+
+with open(endpoints_out, 'w', encoding='utf-8') as f:
+    for x in sorted(endpoints): f.write(x + '\n')
+with open(hosts_out, 'w', encoding='utf-8') as f:
+    for x in sorted(hosts): f.write(x + '\n')
+with open(evidence_out, 'w', encoding='utf-8') as f:
+    f.write('hostname\tsource_js_url\textracted_endpoint\n')
+    for row in sorted(evidence): f.write('\t'.join(row) + '\n')
+PYURL
+}
+
+# Each worker gets its own directory and output files. No shared stdout pipe:
+# a hung child cannot keep the hostname parser blocked through an inherited FD.
+_crawl_write_glf_worker() {
+  local worker="$1"
+  cat > "$worker" <<'WORKER'
+#!/usr/bin/env bash
+set -u
+workdir="$1"; per_file_timeout="$2"; bin="$3"; delay="${4:-0}"; url="$5"
+job=$(mktemp -d "$workdir/job.XXXXXX") || exit 0
+printf '%s\n' "$url" > "$job/source_url.txt"
+if timeout --signal=TERM --kill-after=5s "${per_file_timeout}s" "$bin" -d "$url" > "$job/raw.txt" 2> "$job/stderr.txt"; then
+  printf 'completed\n' > "$job/status.txt"
+else
+  rc=$?
+  if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+    printf 'timed_out:%s\n' "$rc" > "$job/status.txt"
+  else
+    printf 'failed:%s\n' "$rc" > "$job/status.txt"
+  fi
+fi
+# Per-worker inter-request delay; effective max sustained rate ≈ GLF_PAR / GLF_DELAY.
+case "$delay" in
+  ''|0|0.0) ;;
+  *) sleep "$delay" 2>/dev/null || true ;;
+esac
+exit 0
+WORKER
+  chmod 700 "$worker"
+}
+
 phase_crawl_subs() {
   selected crawl_subs || return 0
   phase_hdr "crawl_subs"
@@ -536,38 +719,150 @@ phase_crawl_subs() {
   begin_phase crawl_subs
   HEADERS_ALLOWED=1; hdr_args
 
-  local hosts="$TMP_DIR/crawl_hosts.txt"; : > "$hosts"
-  local scope_re; scope_re=$(_scope_regex_for_katana)
+  local crawl_dir="$URL_DIR/crawl_subs"
+  local glf_raw="$crawl_dir/glf/raw"
+  local hosts="$TMP_DIR/crawl_hosts.txt"
+  local scope_re source_attempted=0 source_succeeded=0 katana_rc=0 subjs_rc=0
+  mkdir -p "$glf_raw" || { warn "cannot create crawl evidence directory"; HARD_FAIL=1; return 1; }
+  : > "$hosts"
+  scope_re=$(_scope_regex_for_katana)
+
+  # Persistent evidence for this phase. A forced rerun replaces this phase's
+  # current evidence, while other script outputs remain untouched.
+  : > "$crawl_dir/katana_urls.txt"
+  : > "$crawl_dir/subjs_urls.txt"
+  : > "$crawl_dir/js_inventory.tsv"
+  : > "$crawl_dir/extracted_endpoints.txt"
+  : > "$crawl_dir/endpoint_hosts.txt"
+  : > "$crawl_dir/endpoint_host_evidence.tsv"
+  : > "$crawl_dir/glf/completed.txt"
+  : > "$crawl_dir/glf/timed_out.txt"
+  : > "$crawl_dir/glf/failed.txt"
+  find "$glf_raw" -mindepth 1 -maxdepth 1 -type d -name 'job.*' -exec rm -rf {} + 2>/dev/null || true
 
   if have katana; then
-    run_tool katana "$TMP_DIR/katana_sub.txt" katana -list "$ALIVE_URLS" -jc -kf robotstxt,sitemapxml \
-      -cs "$scope_re" -rl "$KATANA_RL" -c "$KATANA_C" -silent ${HDR_ARGS[@]+"${HDR_ARGS[@]}"}
-    url_to_host < "$TMP_DIR/katana_sub.txt" >> "$hosts" 2>/dev/null || true
-  fi
-  if have subjs; then
-    run_subjs "$ALIVE_URLS" > "$TMP_DIR/subjs.txt" 2>>"$LOG_FILE" || true
-    url_to_host < "$TMP_DIR/subjs.txt" >> "$hosts" 2>/dev/null || true
-  fi
-  if have golinkfinder || have GoLinkFinder; then
-    local jsurl
-    grep -Ei '\.(js|mjs)(\?|$)' "$TMP_DIR/katana_sub.txt" 2>/dev/null | usort | while IFS= read -r jsurl; do
-      run_golinkfinder "$jsurl"
-    done | url_to_host >> "$hosts" 2>/dev/null || true
+    # Avoid the unbounded sitemap expansion of -kf all. robots.txt discovery
+    # is retained; depth 3 allows Katana's known-file handling to work.
+    source_attempted=$((source_attempted+1))
+    if run_tool katana "$TMP_DIR/katana_sub.txt" katana -list "$ALIVE_URLS" -jc -kf robotstxt \
+      -cs "$scope_re" -d 3 -ct 5m -timeout 15 -rl "$KATANA_RL" -c "$KATANA_C" \
+      ${HDR_ARGS[@]+"${HDR_ARGS[@]}"}; then
+      source_succeeded=$((source_succeeded+1))
+    else
+      katana_rc=$?
+      warn "Katana failed (exit $katana_rc); crawl_subs will remain incomplete unless another discovery source succeeds"
+    fi
+    [ -f "$TMP_DIR/katana_sub.txt" ] || : > "$TMP_DIR/katana_sub.txt"
+    cp "$TMP_DIR/katana_sub.txt" "$crawl_dir/katana_urls.txt"
+    url_to_host < "$TMP_DIR/katana_sub.txt" | usort >> "$hosts" 2>/dev/null || true
+  else
+    : > "$TMP_DIR/katana_sub.txt"
+    warn "Katana unavailable; continuing with other JS sources"
   fi
 
-  scope_filter < "$hosts" | usort > "$TMP_DIR/crawl_hosts_scoped.txt"
+  if have subjs; then
+    source_attempted=$((source_attempted+1))
+    if run_subjs "$ALIVE_URLS" > "$TMP_DIR/subjs.txt"; then
+      source_succeeded=$((source_succeeded+1))
+    else
+      subjs_rc=$?
+      warn "Subjs failed (exit $subjs_rc)"
+    fi
+    # Keep the raw source output for audit, but only scoped JS URLs enter GLF.
+    cp "$TMP_DIR/subjs.txt" "$crawl_dir/subjs_urls.txt"
+    url_to_host < "$TMP_DIR/subjs.txt" | usort >> "$hosts" 2>/dev/null || true
+  else
+    : > "$TMP_DIR/subjs.txt"
+  fi
+
+  # GLF is supplementary. It is intentionally bounded and its output is
+  # parsed as endpoint evidence, not blindly treated as a list of hostnames.
+  if { have golinkfinder || have GoLinkFinder; }; then
+    local glf_bin="" glf_cap="${GLF_MAX:-200}" glf_tmo="${GLF_TIMEOUT:-15}"
+    local glf_par="${GLF_PAR:-4}" glf_delay="${GLF_DELAY:-1}" glf_budget="${GLF_TOTAL:-300}"
+    local js_list="$TMP_DIR/glf_js.nul" worker="$TMP_DIR/glf_worker.sh"
+    local glf_rc=0 job status src
+
+    if ! have python3 || ! have timeout || ! have xargs; then
+      warn "GoLinkFinder skipped: python3, GNU timeout and xargs are required for safe bounded execution"
+    else
+      if have golinkfinder; then glf_bin="$(command -v golinkfinder)"; else glf_bin="$(command -v GoLinkFinder)"; fi
+      # Reject malformed tunables rather than letting timeout/xargs interpret
+      # unexpected values. Defaults are intentionally conservative.
+      for job in "$glf_cap" "$glf_tmo" "$glf_par" "$glf_budget"; do
+        case "$job" in ''|*[!0-9]*|0) warn "invalid GLF limit; skipping GoLinkFinder"; glf_bin=""; break ;; esac
+      done
+      case "$glf_delay" in ''|*[!0-9.]*) glf_delay=1 ;; esac
+      if [ -n "$glf_bin" ]; then
+        # Subjs can report third-party script URLs. Restrict both inventories
+        # to hosts accepted by the active scope before prioritization/capping.
+        url_scope_filter < "$TMP_DIR/katana_sub.txt" > "$TMP_DIR/katana_js_scoped.txt" 2>/dev/null || :
+        url_scope_filter < "$TMP_DIR/subjs.txt" > "$TMP_DIR/subjs_js_scoped.txt" 2>/dev/null || :
+        _crawl_build_js_inventory "$TMP_DIR/katana_js_scoped.txt" "$TMP_DIR/subjs_js_scoped.txt" \
+          "$ALIVE_URLS" "$crawl_dir/js_inventory.tsv" "$js_list" "$glf_cap" || glf_bin=""
+      fi
+      if [ -n "$glf_bin" ] && [ -s "$js_list" ]; then
+        _crawl_write_glf_worker "$worker"
+        log "GoLinkFinder: $(wc -l < "$crawl_dir/js_inventory.tsv") prioritized JS files; workers=$glf_par delay=${glf_delay}s per-file=${glf_tmo}s total=${glf_budget}s"
+        timeout --signal=TERM --kill-after=10s "${glf_budget}s" \
+          xargs -0 -r -P "$glf_par" -n 1 bash "$worker" "$glf_raw" "$glf_tmo" "$glf_bin" "$glf_delay" \
+          < "$js_list" || glf_rc=$?
+        if [ "$glf_rc" -eq 124 ] || [ "$glf_rc" -eq 137 ]; then
+          warn "GoLinkFinder reached its ${glf_budget}s overall budget; partial results retained"
+        fi
+
+        # Aggregate status and stderr only after all workers have exited.
+        for job in "$glf_raw"/job.*; do
+          [ -d "$job" ] || continue
+          status="$(cat "$job/status.txt" 2>/dev/null || echo failed:unknown)"
+          src="$(cat "$job/source_url.txt" 2>/dev/null || true)"
+          case "$status" in
+            completed) printf '%s\n' "$src" >> "$crawl_dir/glf/completed.txt" ;;
+            timed_out:*) printf '%s\t%s\n' "$status" "$src" >> "$crawl_dir/glf/timed_out.txt" ;;
+            *) printf '%s\t%s\n' "$status" "$src" >> "$crawl_dir/glf/failed.txt" ;;
+          esac
+          [ ! -s "$job/stderr.txt" ] || sed "s#^#[GoLinkFinder $status] #" "$job/stderr.txt" >> "$LOG_FILE"
+        done
+        _crawl_extract_endpoint_hosts "$glf_raw" "$crawl_dir/extracted_endpoints.txt" \
+          "$crawl_dir/endpoint_hosts.txt" "$crawl_dir/endpoint_host_evidence.tsv" || warn "endpoint parsing failed"
+        cat "$crawl_dir/endpoint_hosts.txt" >> "$hosts"
+        log "GoLinkFinder: completed=$(wc -l < "$crawl_dir/glf/completed.txt") timed_out=$(wc -l < "$crawl_dir/glf/timed_out.txt") failed=$(wc -l < "$crawl_dir/glf/failed.txt") endpoint_hosts=$(count_lines "$crawl_dir/endpoint_hosts.txt")"
+      elif [ -n "$glf_bin" ]; then
+        log "GoLinkFinder: no eligible in-scope JavaScript files found"
+      fi
+    fi
+  else
+    log "GoLinkFinder unavailable; Katana/Subjs hostname discovery retained"
+  fi
+
+  # A failed sole discovery source must not leave a misleading resume marker.
+  # Subjs success is a valid fallback when Katana fails; GLF remains supplementary.
+  if [ "$source_attempted" -eq 0 ] || [ "$source_succeeded" -eq 0 ]; then
+    warn "crawl_subs failed: no hostname-discovery source completed successfully (attempted=$source_attempted succeeded=$source_succeeded)"
+    HARD_FAIL=1
+    return 1
+  fi
+
+  # Scope is applied after every source has been combined. These are candidates;
+  # probe_3 remains responsible for HTTP confirmation.
+  scope_filter < "$hosts" | usort > "$crawl_dir/crawl_hosts_scoped.txt"
+  cp "$crawl_dir/crawl_hosts_scoped.txt" "$TMP_DIR/crawl_hosts_scoped.txt"
   resolve_and_merge "$TMP_DIR/crawl_hosts_scoped.txt" "crawl_subs"
+  log "crawl_subs evidence: $crawl_dir (hostname candidates are not HTTP-confirmed until probe_3)"
   mark_done crawl_subs
 }
 
 _scope_regex_for_katana() {
-  if [ "$SCOPE_MODE" = "regex" ]; then printf '%s' "$SCOPE_RE"; else
-    # exact mode: alternation of literal hosts
-    local h first=1 re=""
+  # katana -cs matches the FULL URL (https://host/path), so build a URL-shaped regex
+  if [ "$SCOPE_MODE" = "regex" ]; then
+    local d="${SCOPE_ROOT//./\\.}"
+    printf '%s' "^https?://([a-z0-9_]([a-z0-9_-]*[a-z0-9_])?\\.)*${d}(:[0-9]+)?([/?#]|\$)"
+  else
+    local h re="" sep=""
     for h in "${!EXACT_SCOPE_SET[@]}"; do
-      re="${re}${first:+}$([ "$first" -eq 1 ] && echo "" || echo "|")$(printf '%s' "$h" | sed -E 's/[.]/\\./g')"; first=0
+      re="${re}${sep}${h//./\\.}"; sep="|"
     done
-    printf '(%s)' "$re"
+    printf '%s' "^https?://(${re})(:[0-9]+)?([/?#]|\$)"
   fi
 }
 
@@ -594,7 +889,7 @@ phase_screens() {
     fi
   fi
   run_tool gowitness - gowitness "${args[@]}"
-  local n; n=$(find "$SHOT_DIR" -type f \( -name '*.png' -o -name '*.jpg' \) 2>/dev/null | wc -l | tr -d ' ')
+  local n; n=$(find "$SHOT_DIR" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2>/dev/null | wc -l | tr -d ' ')
   log "screens: $n screenshots"
   [ "$n" -gt 0 ] && mark_done screens
 }
@@ -609,15 +904,125 @@ phase_ports() {
   if [ ! -s "$ALIVE_HOSTS" ]; then warn "skipping ports: no alive hosts"; return 0; fi
   if ! have naabu; then warn "skipping ports: naabu not installed"; return 0; fi
   if resume_ok ports "$NAABU_OUT"; then return 0; fi
+
   begin_phase ports
   mkdir -p "$PORT_DIR"
   : > "$NAABU_OUT"
-  local -a args=(-list "$ALIVE_HOSTS" -rate "$NAABU_RATE" -c "$NAABU_C" -silent -o "$NAABU_OUT")
-  if [ "$DEEP" -eq 1 ]; then args+=(-p 1-10000); else args+=(-top-ports 1000); fi
-  run_tool naabu /dev/null naabu "${args[@]}"
-  grep -E '^[A-Za-z0-9._-]+:[0-9]{1,5}$' "$NAABU_OUT" 2>/dev/null | usort > "$NAABU_OUT.s" && mv "$NAABU_OUT.s" "$NAABU_OUT"
+
+  # Two-stage design: classify with a cheap scan, then full-scan only clean hosts.
+  # Stage 1: 100 ports on every alive host. WAF/tarpit hosts return ~95-100 of
+  # those 100; clean hosts return 1-10. No useful host lands between 10% and 90%,
+  # so 100 ports classifies as accurately as 1000 at 10x the speed.
+  # Stage 2: full scan only on clean hosts.
+  local fast="$TMP_DIR/naabu_fast.txt"
+  local clean="$TMP_DIR/hosts_clean.txt" waf="$TMP_DIR/hosts_waf.txt"
+  local fast_ports="${NAABU_FAST_PORTS:-100}"
+  local full_top="${NAABU_FULL_TOP_PORTS:-1000}"
+  local ratio="${NMAP_WAF_RATIO:-0.50}"
+  local min_ports="${NMAP_WAF_MIN_PORTS:-20}"
+
+  [[ "$fast_ports" =~ ^[0-9]+$ ]] && [ "$fast_ports" -gt 0 ] || fast_ports=100
+  [[ "$full_top"   =~ ^[0-9]+$ ]] && [ "$full_top"   -gt 0 ] || full_top=1000
+  [[ "$ratio" =~ ^0?\.[0-9]+$ ]] || ratio="0.50"
+  [[ "$min_ports" =~ ^[0-9]+$ ]] || min_ports=20
+
+  log "ports stage 1: naabu -top-ports $fast_ports on all $(count_lines "$ALIVE_HOSTS") hosts"
+  run_tool naabu /dev/null naabu -list "$ALIVE_HOSTS" -top-ports "$fast_ports" \
+    -rate "$NAABU_RATE" -c "$NAABU_C" -silent -o "$fast"
+
+  : > "$clean"; : > "$waf"
+  local host count
+  while IFS= read -r host; do
+    [ -n "$host" ] || continue
+    count=$(awk -F: -v h="$host" '$1==h{n++} END{print n+0}' "$fast")
+    if [ "$count" -ge "$min_ports" ] && \
+       awk -v n="$count" -v t="$fast_ports" -v r="$ratio" 'BEGIN{exit !((n/t)>=r)}'; then
+      printf '%s\n' "$host" >> "$waf"
+    else
+      printf '%s\n' "$host" >> "$clean"
+    fi
+  done < "$ALIVE_HOSTS"
+
+  local n_waf n_clean total
+  n_waf=$(count_lines "$waf"); n_clean=$(count_lines "$clean"); total=$(count_lines "$ALIVE_HOSTS")
+  log "ports classify: $n_clean clean, $n_waf WAF-suspicious (of $total hosts)"
+
+  if [ "$n_waf" -gt 0 ]; then
+    {
+      printf 'Per-host WAF/tarpit classification (full scan and nmap skipped):\n'
+      printf 'host\topen_at_%s_ports\tthreshold_%%\n' "$fast_ports"
+      while IFS= read -r host; do
+        count=$(awk -F: -v h="$host" '$1==h{n++} END{print n+0}' "$fast")
+        printf '%s\t%s/%s\t>=%d%%\n' "$host" "$count" "$fast_ports" \
+          "$(awk -v r="$ratio" 'BEGIN{printf "%d", r*100}')"
+      done < "$waf"
+    } > "$PORT_DIR/waf_suspicion.txt"
+    warn "ports: $n_waf host(s) classified as WAF/tarpit, full scan skipped; see $PORT_DIR/waf_suspicion.txt"
+  fi
+
+  if [ "$n_clean" -gt 0 ]; then
+    local stage2_ports
+    if [ "$DEEP" -eq 1 ]; then stage2_ports="1-10000"; else stage2_ports="$full_top"; fi
+    log "ports stage 2: naabu ($stage2_ports) on $n_clean clean host(s)"
+    if [ "$DEEP" -eq 1 ]; then
+      run_tool naabu /dev/null naabu -list "$clean" -p "$stage2_ports" \
+        -rate "$NAABU_RATE" -c "$NAABU_C" -silent -o "$NAABU_OUT"
+    else
+      run_tool naabu /dev/null naabu -list "$clean" -top-ports "$stage2_ports" \
+        -rate "$NAABU_RATE" -c "$NAABU_C" -silent -o "$NAABU_OUT"
+    fi
+  else
+    warn "ports: no clean hosts survived stage 1 classification; nothing to full-scan"
+  fi
+
+  # Stage-2 recheck: catch partial tarpits that slipped past stage 1's 50%
+  # threshold. Real hosts max out around 5% of 1000 ports; partial tarpits
+  # (e.g. hosts responding SYN-ACK to a fraction of probes) sit near 15%.
+  # Remove tarpit ports from NAABU_OUT so phase_nmap never sees them.
+  local tarpit2="$TMP_DIR/hosts_tarpit2.txt"
+  local clean_final="$TMP_DIR/hosts_clean_final.txt"
+  : > "$tarpit2"; : > "$clean_final"
+  local stage2_universe="$full_top"
+  [ "$DEEP" -eq 1 ] && stage2_universe=10000
+
+  if [ -s "$clean" ] && [ -s "$NAABU_OUT" ]; then
+    while IFS= read -r host; do
+      [ -n "$host" ] || continue
+      count=$(awk -F: -v h="$host" '$1==h{n++} END{print n+0}' "$NAABU_OUT")
+      if [ "$count" -ge 20 ] && \
+         awk -v n="$count" -v t="$stage2_universe" 'BEGIN{exit !((n/t)>=0.15)}'; then
+        printf '%s\t%s/%s\n' "$host" "$count" "$stage2_universe" >> "$tarpit2"
+      else
+        printf '%s\n' "$host" >> "$clean_final"
+      fi
+    done < "$clean"
+
+    if [ -s "$tarpit2" ]; then
+      {
+        printf '\nStage-2 partial tarpits (caught after 1000-port scan):\n'
+        printf 'host\topen/scanned\n'
+        cat "$tarpit2"
+      } >> "$PORT_DIR/waf_suspicion.txt"
+      warn "ports: $(count_lines "$tarpit2") host(s) flagged as partial tarpit at stage 2; nmap will skip them"
+      local tp
+      while IFS=$'\t' read -r tp _; do
+        grep -vE "^${tp//./\\.}:" "$NAABU_OUT" > "$NAABU_OUT.f" || true
+        mv "$NAABU_OUT.f" "$NAABU_OUT"
+      done < "$tarpit2"
+    fi
+
+    # Rewrite the persisted clean list so downstream consumers (nmap, summary)
+    # see only hosts that survived both classification stages.
+    cp "$clean_final" "$clean"
+  fi
+
+  grep -E '^[A-Za-z0-9._-]+:[0-9]{1,5}$' "$NAABU_OUT" 2>/dev/null | usort > "$NAABU_OUT.s" \
+    && mv "$NAABU_OUT.s" "$NAABU_OUT"
   sed -E 's/:[0-9]+$//' "$NAABU_OUT" | usort > "$HOSTS_OPEN"
   log "ports: $(count_lines "$NAABU_OUT") open on $(count_lines "$HOSTS_OPEN") hosts"
+
+  # Persist the clean host list so phase_nmap iterates only over clean hosts.
+  cp "$clean" "$PORT_DIR/hosts_clean.txt"
   [ -s "$NAABU_OUT" ] && mark_done ports
 }
 
@@ -629,6 +1034,7 @@ phase_nmap() {
   if ! have nmap; then warn "skipping nmap: not installed"; return 0; fi
   if [ ! -s "$NAABU_OUT" ] || [ ! -s "$HOSTS_OPEN" ]; then warn "skipping nmap: no open ports"; return 0; fi
   if resume_ok nmap "$NMAP_OUT"; then return 0; fi
+
   begin_phase nmap
   mkdir -p "$SCAN_DIR"
   : > "$NMAP_OUT"
@@ -671,8 +1077,9 @@ phase_summary() {
     printf '%-16s%s\n' "Unique hosts:" "$(count_lines "$UNIQUE")"
     printf '%-16s%s\n' "Alive URLs:"   "$(count_lines "$ALIVE_URLS")"
     printf '%-16s%s\n' "Alive hosts:"  "$(count_lines "$ALIVE_HOSTS")"
+    printf '%-16s%s\n' "Screenshots:" "$(find "$SHOT_DIR" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2>/dev/null | wc -l | tr -d ' ')"
     printf '%-16s%s\n' "Open ports:"   "$(count_lines "$NAABU_OUT")"
-    printf '%-16s%s\n' "Diff new/gone:" "$(grep -c '^+' "$DIFF" 2>/dev/null || echo 0)/$(grep -c '^-' "$DIFF" 2>/dev/null || echo 0)"
+    printf '%-16s%s\n' "Diff new/gone:" "$(awk 'BEGIN{p=0;m=0} /^\+/{p++} /^-/{m++} END{printf "%d/%d",p,m}' "$DIFF")"
     printf '%-16s%s\n' "Target root:"  "$ROOT"
   } > "$SUMMARY"
   while IFS= read -r l; do log "$l"; done < "$SUMMARY"

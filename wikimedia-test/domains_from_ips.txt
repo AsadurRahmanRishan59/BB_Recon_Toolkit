@@ -1,3 +1,0 @@
-check.wikimedia-dns.org
-no.check.wikimedia-dns.org
-wikimedia-dns.org

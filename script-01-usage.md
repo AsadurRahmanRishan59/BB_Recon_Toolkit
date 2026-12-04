@@ -196,3 +196,32 @@ cat wikimedia-test/verification_report.tsv
 
 bash
 ./01-company-asset-discovery.sh -k "Lab Test" --only ip_recon --ip-rate 20 -o ./lab-test
+
+
+API key কোথায় রাখবেন
+
+Script কোনো ফাইল থেকে key পড়ে না। সে শুধু environment variable দেখে (SHODAN_API_KEY ইত্যাদি)। তাই terminal-এ variable সেট করা থাকতে হবে।
+
+সবচেয়ে নিরাপদ উপায়: আলাদা ফাইল
+bash
+mkdir -p ~/.config/recon
+nano ~/.config/recon/keys.env
+
+ভেতরে লিখুন (শুধু যেগুলোর key আছে):
+
+bash
+export SECURITYTRAILS_API_KEY="আপনার_key"
+export SHODAN_API_KEY="আপনার_key"
+export CENSYS_API_ID="আপনার_id"
+export CENSYS_API_SECRET="আপনার_secret"
+export GITHUB_TOKEN="আপনার_token"
+
+তারপর ফাইলটা শুধু আপনি পড়তে পারবেন এমন করুন:
+
+bash
+chmod 600 ~/.config/recon/keys.env
+
+প্রতিবার script চালানোর আগে terminal-এ লোড করুন:
+
+bash
+source ~/.config/recon/keys.env

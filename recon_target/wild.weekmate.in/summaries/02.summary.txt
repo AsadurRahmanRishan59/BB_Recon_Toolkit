@@ -1,0 +1,9 @@
+Target:         weekmate.in
+Scope mode:     regex
+Unique hosts:   65
+Alive URLs:     50
+Alive hosts:    50
+Screenshots:    47
+Open ports:     158
+Diff new/gone:  0/0
+Target root:    /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in
