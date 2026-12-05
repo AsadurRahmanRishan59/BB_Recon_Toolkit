@@ -1,0 +1,9 @@
+Target:           csoft.com.bd
+Scope mode:       regex
+Raw URLs:         164
+Scoped URLs:      164
+Discarded:        0
+JS URLs:          0
+Other URLs:       164
+Verified:         skipped (--verify not passed)
+Target root:      /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd

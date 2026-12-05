@@ -1,0 +1,1 @@
+https://csoft.com.bd/vendor/carousel/owl.carousel.min.js

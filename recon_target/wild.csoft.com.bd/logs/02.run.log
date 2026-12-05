@@ -1,0 +1,112 @@
+
+===== 02-subdomain-recon.sh 2.1.0 run started 2026-12-05 13:11:50 =====
+[13:11:50] custom headers: suppressed (--no-headers)
+[13:11:50] target: csoft.com.bd (domain) | scope: regex | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd | mode: conservative
+[13:11:50] DRY RUN -- no network, no writes (except logs). Plan:
+[13:11:50]   target:     csoft.com.bd (type: domain)
+[13:11:50]   scope mode: regex  root/file: csoft.com.bd  exclusions: 0
+[13:11:50]   output:     /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd
+[13:11:50]   phase subs: will run
+[13:11:50]   phase probe_1: will run
+[13:11:50]   phase permute: skipped (opt-in / mode)
+[13:11:50]   phase brute: skipped (opt-in / mode)
+[13:11:50]   phase probe_2: will run
+[13:11:50]   phase crawl_subs: will run
+[13:11:50]   phase probe_3: will run
+[13:11:50]   phase screens: will run
+[13:11:50]   phase ports: will run
+[13:11:50]   phase nmap: will run
+[13:11:50]   phase summary: will run
+[13:11:50]   current unique.txt: n/a (first run)
+[13:11:50]   rates: subfinder -rl 5 | httpx -rl 10 -threads 10 | naabu -rate 100 | gowitness --delay 3 | dnsx -rl 50 | katana -rl 3
+
+===== 02-subdomain-recon.sh 2.1.0 run started 2026-12-05 15:20:36 =====
+[15:20:36] custom headers: suppressed (--no-headers)
+[15:20:36] target: csoft.com.bd (domain) | scope: regex | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd | mode: conservative
+[15:20:39] # ---- Phase: subs ----
+
+The enumeration has finished
+[15:32:41] harvested hostnames from urls/all_raw.txt
+[15:32:41] subs: 66 raw, 66 in-scope unique
+[15:32:41] # ---- Phase: probe_1 (httpx) ----
+[15:32:41] CMD: [httpx] httpx -l /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/subdomains/unique.txt -rl 10 -threads 10 -timeout 10 -retries 1 -json -title -tech-detect -status-code -cdn -silent -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/subdomains/index.json
+[15:32:41] running: httpx
+[15:33:19] probe_1: 11 alive URLs on 11 hosts
+[15:33:19] # ---- Phase: permute ----
+[15:33:19] CMD: [gotator] gotator -sub /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/subdomains/unique.txt -perm /home/rishan/permute-env.txt -depth 1 -numbers 3 -mindup -adv -md -silent
+[15:33:19] running: gotator
+[WRN] 9 domains failed to resolve (consider increasing -retry or reducing -threads)
+[15:49:51] permute: 24700 candidates → 17 resolve (dnsx -wd)
+[15:49:51] permute: unique.txt 66 -> 66 (+0)
+[15:49:51] # ---- Phase: brute ----
+[15:55:19] cewl: 1143 custom words
+[WRN] 83 domains failed to resolve (consider increasing -retry or reducing -threads)
+[15:59:58] brute: unique.txt 66 -> 66 (+0)
+[15:59:58] # ---- Phase: probe_2 (httpx) ----
+[15:59:58] [=] probe_2: unique.txt unchanged since last probe; reusing results
+[15:59:58] # ---- Phase: crawl_subs ----
+[15:59:58] CMD: [katana] katana -list /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/subdomains/alive_urls.txt -jc -kf robotstxt -cs \^https\?://\(\[a-z0-9_\]\(\[a-z0-9_-\]\*\[a-z0-9_\]\)\?\\.\)\*csoft\\.com\\.bd\(:\[0-9\]+\)\?\(\[/\?#\]\|\$\) -d 3 -ct 5m -timeout 15 -rl 3 -c 2
+[15:59:58] running: katana
+
+   __        __                
+  / /_____ _/ /____ ____  ___ _
+ /  '_/ _  / __/ _  / _ \/ _  /
+/_/\_\\_,_/\__/\_,_/_//_/\_,_/							 
+
+		projectdiscovery.io
+
+[[34mINF[0m] Current katana version v1.9.0 ([92mlatest[0m)
+[[34mINF[0m] Started standard crawling for => http://www.support.csoft.com.bd
+[[34mINF[0m] Started standard crawling for => http://support.csoft.com.bd
+[[34mINF[0m] Started standard crawling for => https://bucity.csoft.com.bd
+[[34mINF[0m] Started standard crawling for => https://www.csoft.com.bd
+[[34mINF[0m] Started standard crawling for => https://csoft.com.bd
+[[34mINF[0m] Started standard crawling for => https://tanim.csoft.com.bd
+[[34mINF[0m] Started standard crawling for => https://www.bucity.csoft.com.bd
+[[34mINF[0m] Started standard crawling for => https://www.tanim.csoft.com.bd
+[[34mINF[0m] Started standard crawling for => https://www.mail.csoft.com.bd
+[[34mINF[0m] Started standard crawling for => https://ftp.csoft.com.bd
+[[34mINF[0m] Started standard crawling for => https://mail.csoft.com.bd
+[[34mINF[0m] Crawl completed in 4m 3s. 466 endpoints found.
+[16:04:07] GoLinkFinder: 20 prioritized JS files; workers=4 delay=1s per-file=15s total=300s
+[16:04:18] GoLinkFinder: completed=20 timed_out=0 failed=0 endpoint_hosts=0
+[16:04:18] crawl_subs: unique.txt 66 -> 66 (+0)
+[16:04:18] crawl_subs evidence: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/crawl_subs (hostname candidates are not HTTP-confirmed until probe_3)
+[16:04:18] # ---- Phase: probe_3 (httpx) ----
+[16:04:18] [=] probe_3: unique.txt unchanged since last probe; reusing results
+[16:04:18] # ---- Phase: screens ----
+[16:04:19] CMD: [gowitness] gowitness scan file -f /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/subdomains/alive_urls.txt --screenshot-path /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/screenshots --threads 2 --delay 3
+[16:04:19] running: gowitness
+2026/12/05 16:04:21 WARN no writers have been configured. to persist probe results, add writers using --write-* flags
+2026/12/05 16:04:31 INFO result 🤖 target=https://bucity.csoft.com.bd:443 status-code=200 title="burichang city corporation" have-screenshot=true
+2026/12/05 16:04:32 INFO result 🤖 target=https://csoft.com.bd:443 status-code=200 title="Confidence Software Ltd." have-screenshot=true
+2026/12/05 16:04:37 INFO result 🤖 target=https://ftp.csoft.com.bd:443 status-code=403 title="403 Forbidden" have-screenshot=true
+2026/12/05 16:04:42 INFO result 🤖 target=https://mail.csoft.com.bd:443 status-code=403 title="Confidence Software Ltd." have-screenshot=true
+2026/12/05 16:04:43 INFO result 🤖 target=https://tanim.csoft.com.bd:443 status-code=200 title="Index of /" have-screenshot=true
+2026/12/05 16:04:50 INFO result 🤖 target=https://www.bucity.csoft.com.bd:443 status-code=200 title="burichang city corporation" have-screenshot=true
+2026/12/05 16:04:51 INFO result 🤖 target=https://www.csoft.com.bd:443 status-code=200 title="Confidence Software Ltd." have-screenshot=true
+2026/12/05 16:04:57 INFO result 🤖 target=https://www.mail.csoft.com.bd:443 status-code=403 title="403 Forbidden" have-screenshot=true
+2026/12/05 16:04:57 INFO result 🤖 target=https://www.tanim.csoft.com.bd:443 status-code=403 title="403 Forbidden" have-screenshot=true
+[16:04:58] screens: 9 screenshots
+[16:04:58] # ---- Phase: ports ----
+[16:04:58] ports stage 1: naabu -top-ports 100 on all 11 hosts
+[16:04:58] CMD: [naabu] naabu -list /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/subdomains/alive_hosts.txt -top-ports 100 -rate 100 -c 10 -silent -o /tmp/tmp.WCAQCCI3Ht/naabu_fast.txt
+[16:04:58] running: naabu
+[16:05:08] ports classify: 11 clean, 0 WAF-suspicious (of 11 hosts)
+[16:05:08] ports stage 2: naabu (1000) on 11 clean host(s)
+[16:05:08] CMD: [naabu] naabu -list /tmp/tmp.WCAQCCI3Ht/hosts_clean.txt -top-ports 1000 -rate 100 -c 10 -silent -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/ports/naabu.txt
+[16:05:08] running: naabu
+[16:06:06] [!] ports: 10 host(s) flagged as partial tarpit at stage 2; nmap will skip them
+[16:06:07] ports: 0 open on 0 hosts
+[16:06:07] # ---- Phase: nmap ----
+[16:06:07] [!] skipping nmap: no open ports
+[16:06:07] # ---- Phase: summary ----
+[16:06:07] Target:         csoft.com.bd
+[16:06:07] Scope mode:     regex
+[16:06:07] Unique hosts:   66
+[16:06:07] Alive URLs:     11
+[16:06:07] Alive hosts:    11
+[16:06:07] Screenshots:    9
+[16:06:07] Open ports:     0
+[16:06:07] Diff new/gone:  66/0
+[16:06:07] Target root:    /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd

@@ -1,0 +1,9 @@
+Target:         csoft.com.bd
+Scope mode:     regex
+Unique hosts:   66
+Alive URLs:     11
+Alive hosts:    11
+Screenshots:    9
+Open ports:     0
+Diff new/gone:  66/0
+Target root:    /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd

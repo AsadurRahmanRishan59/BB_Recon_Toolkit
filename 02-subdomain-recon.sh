@@ -453,7 +453,18 @@ phase_permute() {
   run_tool gotator "$cand" gotator -sub "$UNIQUE" -perm "$wl" -depth 1 -numbers 3 -mindup -adv -md -silent
   local n; n=$(count_lines "$cand")
   if [ "$n" -gt 250000 ]; then warn "permute produced $n candidates (>250000); pass a smaller --permute-wordlist"; HARD_FAIL=1; return 0; fi
-  resolve_and_merge "$cand" "permute"
+  
+  # Resolve permute candidates before merging (same safety as brute).
+  # gotator is offline; dnsx adds wildcard protection so wildcard DNS
+  # cannot poison unique.txt with thousands of false-positive hosts.
+  if ! have dnsx; then
+    warn "skipping permute resolution: dnsx not installed (install it or remove --permute)"
+    return 0
+  fi
+  local resolved="$TMP_DIR/permute_resolved.txt"
+  _dnsx_resolve "$cand" > "$resolved"
+  log "permute: $(count_lines "$cand") candidates → $(count_lines "$resolved") resolve (dnsx -wd)"
+  resolve_and_merge "$resolved" "permute"
   mark_done permute
 }
 
