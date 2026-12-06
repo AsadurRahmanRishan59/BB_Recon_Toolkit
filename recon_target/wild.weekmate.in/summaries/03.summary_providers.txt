@@ -1,0 +1,8 @@
+--- Per-provider results (bucket_perm) ---
+S3:        listable=6    exists=44   exists-409=0    not-found=792  orphaned=0    error=420 
+GCS:       listable=3    exists=28   exists-409=0    not-found=1229 orphaned=0    error=2   
+Azure:     listable=0    exists=0    exists-409=27   not-found=481  orphaned=0    error=0   
+DO:        listable=0    exists=0    exists-409=0    not-found=1288 orphaned=0    error=630 
+Wasabi:    listable=0    exists=0    exists-409=0    not-found=1143 orphaned=0    error=580 
+Firebase:  listable=0    exists=0    exists-409=0    not-found=1258 orphaned=0    error=4   
+B2:        DISABLED (100% false positive in live testing -- see comment in code)

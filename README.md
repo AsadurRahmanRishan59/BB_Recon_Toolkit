@@ -150,7 +150,7 @@ Formats: **HL** host/line, **BU** base URL/line, **RF** `METHOD URL [p1, p2]`,
 | `ports/naabu.txt` | `02` | `host:port` | `02` |
 | `ports/hosts_open.txt` | `02` | HL | `02` |
 | `scans/nmap.txt` | `02` | nmap -oN | you |
-| `cloud/cloud_assets_found.txt` | `03` | TSV provider/url/status/flagged | you |
+| `cloud/cloud_assets_found.txt` | `03` | 5-column TSV: provider/url/status/flagged/XML error code or `-` | you |
 | `cloud/bucket_probe_all.tsv` | `03` | same incl. not-found/error | you |
 | `har/*.har` | `05` (chmod 600) | HAR JSON (cookies!) | `05` |
 | `js/urls.txt` | `05` | URL | `05` |
@@ -333,19 +333,3 @@ Each script has `-h/--help`; smoke tests below are safe to run.
   enforce conservative defaults.
 
 ---
-
-## 11. Migration
-
-The five original scripts were renamed; stubs at the old names forward every
-argument and print a one-time notice:
-
-| Old | New |
-| --- | --- |
-| `recon.sh` | `02-subdomain-recon.sh` |
-| `archive_recon.sh` | `04-archive-url-recon.sh` |
-| `jsrecon.sh` | `05-har-js-endpoint-recon.sh` |
-| `run_all.sh` | `00-pipeline-runner.sh` |
-| `keycheck.sh` | `10-secret-key-validation.sh` |
-
-Old unprefixed phase markers are ignored; the first run after upgrading
-re-executes every phase (markers are now `logs/<NN>.<phase>.done`).

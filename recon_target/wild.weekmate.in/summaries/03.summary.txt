@@ -1,0 +1,9 @@
+Keywords:             weekmate weekmate-api weekmate-app wm weekmate-in
+listable:             9
+exists-not-listable:  72
+referenced:           0
+0
+total probes:         7953
+Target root:          /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.weekmate.in
+
+Every listable bucket must be confirmed to belong to the target before use.
