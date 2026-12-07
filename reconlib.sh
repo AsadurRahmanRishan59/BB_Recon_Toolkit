@@ -608,14 +608,13 @@ need_tools() {
 # =======================================================================
 # Rate limiting
 # =======================================================================
-rate_sleep() { # <requests_per_second>
+rate_sleep() { # <requests_per_second>  (decimals allowed: 0.5 = one request / 2s)
   local rate="${1:-$RATE_DEFAULT}"
-  if [ -z "$rate" ] || ! printf '%s' "$rate" | grep -Eq '^[0-9]+$' || [ "$rate" -le 0 ]; then rate=1; fi
-  if have bc; then
-    sleep "$(printf 'scale=3; 1/%s\n' "$rate" | bc)"
-  else
-    sleep 1
+  if [ -z "$rate" ] || ! printf '%s' "$rate" | grep -Eq '^([0-9]+([.][0-9]*)?|[.][0-9]+)$' \
+     || ! awk -v r="$rate" 'BEGIN{exit !(r>0)}'; then
+    rate=1
   fi
+  sleep "$(awk -v r="$rate" 'BEGIN{printf "%.3f", 1/r}')"
 }
 
 # =======================================================================
@@ -625,7 +624,8 @@ rate_sleep() { # <requests_per_second>
 #   - attaches FETCH_H only if HEADERS_ALLOWED=1 and neither --no-headers
 #     (per-call) nor NO_HEADERS (run-wide) is set, and not --third-party
 #   - logs the redacted command; sleeps per rate; never aborts the script
-#   - returns 0 on a completed HTTP exchange, 1 on refusal / curl failure
+#   - returns 0 on success, 1 on transient failure (after retries),
+#     2 on permanent HTTP error (3xx/4xx except 408/429; caller checkpoints)
 # =======================================================================
 fetch_url() {
   local no_hdr=0 third_party=0
@@ -654,6 +654,38 @@ fetch_url() {
   if [ "$DRY_RUN" -eq 1 ]; then
     cmdlog "[fetch_url DRY] $(cmd_str curl -sS --max-time "$timeout" ${hdrs[@]+"${hdrs[@]}"} "$url")"
     return 0
+  fi
+
+  if [ "$third_party" -eq 1 ]; then
+    # Third-party archives (Wayback etc.): retry with exponential backoff on
+    # connection resets/timeouts and on HTTP 429/5xx. Never touches the target.
+    local tries="${FETCH_RETRIES:-4}" base="${FETCH_BACKOFF:-10}" attempt=1 code wait
+    while :; do
+      cmdlog "[fetch_url] (try $attempt/$tries) $(cmd_str curl -sS --compressed --max-time "$timeout" "$url" -o "$out")"
+      code=$(curl -sS --compressed --max-time "$timeout" -w '%{http_code}' "$url" -o "$out" </dev/null 2>>"$LOG_FILE")
+      rc=$?
+      if [ "$rc" -eq 0 ]; then
+        case "$code" in
+          2??) rate_sleep "$rate"; return 0 ;;
+          408|429|5??) rc=99 ;;                   # timeout/throttled/server error -> retry
+          3??|4??)                                # permanent HTTP error -> do NOT retry
+             rm -f "$out"; rate_sleep "$rate"
+             warn "fetch got HTTP $code (permanent, not retrying): $url"
+             return 2 ;;
+          *) rm -f "$out"; rate_sleep "$rate"
+             warn "fetch got HTTP $code: $url"; return 1 ;;
+        esac
+      fi
+      if [ "$attempt" -ge "$tries" ]; then
+        rm -f "$out"
+        warn "fetch failed after $attempt tries (curl exit $rc, http ${code:-000}): $url"
+        return 1
+      fi
+      wait=$(( base * (1 << (attempt - 1)) ))     # 10s, 20s, 40s ...
+      warn "fetch retry $attempt/$tries in ${wait}s (curl exit $rc, http ${code:-000}): $url"
+      sleep "$wait"
+      attempt=$((attempt + 1))
+    done
   fi
 
   cmdlog "[fetch_url] $(cmd_str curl -sS --max-time "$timeout" ${hdrs[@]+"${hdrs[@]}"} "$url" -o "$out")"

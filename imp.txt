@@ -1,0 +1,25 @@
+ Endpoint & Parameter Discovery
+This is the most common use. The CDX index contains URLs that may no longer be linked from the live site but were once crawled. Filtering the index is far more precise than downloading everything and grepping.
+
+Filter by MIME type: filter=mimetype:application/json isolates archived API responses, while filter=mimetype:application/javascript surfaces JS files that might contain hardcoded secrets or internal routes.
+
+Filter by path: Hunting for /admin/, /backup/, /config/, or /.env becomes a server-side regex filter, so you only download high-value candidates.
+
+Parameter discovery: Tools like wayparam specifically pull historical URLs, keep only those with query parameters, and canonicalize them for fuzzing, feeding directly into parameter-discovery workflows.
+
+📅 Timeline & Infrastructure Archaeology
+Because every CDX row carries a 14-digit timestamp and a status code, you can reconstruct how a target's surface changed over time. Hunters diff robots.txt and sitemap.xml across snapshots to find paths that were once explicitly disallowed or listed and then removed. This turns the archive into a historical map of the attack surface, not just a static list of URLs.
+
+
+3. JavaScript files — the highest-value file type
+Archived .js is gold because:
+
+Old bundles contain old secrets — hardcoded API keys, internal hostnames, staging URLs that were removed from the current bundle but are still valid
+
+Source maps (.js.map) reveal the original TypeScript/React source with comments and internal function names
+
+Route definitions — the current site may hide /beta/, /preview/, /v2/ routes that the old bundle listed
+
+Third-party keys — Google Maps, Stripe (publishable, but pivots), Algolia admin keys, Firebase configs
+
+Script 05 handles exactly this: it pulls JS, beautifies it, runs SecretFinder/GF patterns, and maps endpoints. Archive URLs are one of its inputs (urls/js_urls.txt → 05).

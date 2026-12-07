@@ -13,12 +13,13 @@
 # Crawl, OTX, URLScan) and scope-filters the result. The ONLY phase that
 # touches the target is "verify", off unless --verify is passed.
 #
-# Phases:  collect -> scope -> split -> verify (opt-in) -> summary
+# Phases:  collect -> scope -> split -> verify (opt-in) ->
+#          archive_filter -> archive_dead -> archive_fetch -> archive_cloud -> summary
 # =====================================================================
 
 set -uo pipefail
 
-VERSION="2.0.0"
+VERSION="2.1.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./reconlib.sh
 . "$SCRIPT_DIR/reconlib.sh"
@@ -26,12 +27,31 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT_ID="04"
 
 RATE=5
+WB_RATE=0.5        # requests/sec to Wayback (decimals ok; 0.5 = 1 req / 2s)
+FETCH_RETRIES=4
+FETCH_BACKOFF=10
 VERIFY=0
+FETCH_ARCHIVE=0
+CLOUD_ARCHIVE=0
+INCLUDE_LIVE=0
+VERSIONS=1
+TARGET_CONFIRMED=0
 OUT_DIR=""
 EXACT_SCOPE_FILE=""
 TARGET=""
+declare -a EXTRA_PATTERNS=()
 
-PHASES=(collect scope split verify summary)
+PHASES=(collect scope split verify archive_filter archive_dead archive_fetch archive_cloud summary)
+
+# High-signal archive filter patterns (path/filename before ? or #)
+HS_JS_RE='(config|admin|auth|internal|secret|env|settings|api|debug|private|staging)'
+HS_EXT_RE='\.(js\.map|json|ya?ml|xml|env|sql|bak|old|orig|tmp|swp|log|csv|toml|ini|conf|zip|tar\.gz|wadl|wsdl)$'
+HS_PATH_RE='(swagger|openapi|api-docs|graphql|graphiql)'
+
+# Cloud indicator patterns (aligned with 03-cloud-asset-recon.sh + PaaS/CDN/path-style)
+CLOUD_STOR_RE='(\.s3\.amazonaws\.com|\.s3-[a-z0-9-]+\.amazonaws\.com|\.blob\.core\.windows\.net|\.storage\.googleapis\.com|storage\.googleapis\.com/[A-Za-z0-9._-]+|\.digitaloceanspaces\.com|\.backblazeb2\.com|\.wasabisys\.com|\.firebaseio\.com|firebasestorage\.googleapis\.com|\.firebasestorage\.app|\.r2\.dev|\.r2\.cloudflarestorage\.com|s3([.-][a-z0-9-]+)?\.amazonaws\.com/[A-Za-z0-9._-]+)'
+CLOUD_PAAS_RE='([a-z0-9_-]+\.)+(cloudfront\.net|execute-api\.[a-z0-9-]+\.amazonaws\.com|elb\.amazonaws\.com|elasticbeanstalk\.com|lambda-url\.[a-z0-9-]+\.on\.aws|amplifyapp\.com|azurewebsites\.net|azureedge\.net|cloudapp\.azure\.com|azurefd\.net|table\.core\.windows\.net|queue\.core\.windows\.net|appspot\.com|cloudfunctions\.net|run\.app|web\.app|firebaseapp\.com|workers\.dev|pages\.dev|herokuapp\.com|vercel\.app|netlify\.app|fly\.dev|github\.io)'
+CLOUD_KEY_RE='(s3_?bucket|storage_?bucket|aws_?s3_?bucket|aws_?bucket|r2_?bucket|firebase_?config|storageBucket|azure_?storage_?account)[[:space:]]*[:=][[:space:]]*["'\'']?[A-Za-z0-9._-]{3,80}["'\'']?'
 
 usage() {
   cat <<'EOF'
@@ -59,9 +79,20 @@ Options:
                         (rate-limited, header attached, scope-checked).
                         OFF by default; this is the only phase that sends
                         requests to the target, so it confirms scope first.
+  --fetch-archive       enable targeted archive workflow (archive_filter ->
+                        archive_dead -> archive_fetch -> archive_cloud)
+  --cloud-archive       run archive_cloud only (zero network: scans all_raw.txt
+                        and any downloaded files in urls/archive_files/)
+  --include-live        in archive_dead, keep live candidates for Wayback diffing
+  --wb-rate <N>         Wayback Machine requests/sec, decimals ok (default 0.5)
+  --wb-retries <N>      retries per Wayback request on reset/429/5xx (default 4)
+  --wb-backoff <S>      first retry wait in seconds, doubles each try (default 10)
+  --versions <N>        distinct Wayback digests to fetch per URL (default 1)
+  --pattern <regex>     extra high-signal regex for archive_filter (repeatable)
   --force               ignore resume markers, rerun every phase
-  --only <phase>        collect|scope|split|verify|summary
-  --yes                 skip the y/N scope confirmation (verify only)
+  --only <phase>        collect|scope|split|verify|archive_filter|archive_dead|
+                        archive_fetch|archive_cloud|summary
+  --yes                 skip the y/N scope confirmation (verify/archive_dead)
   -q                    quiet
   -h, --help
 EOF
@@ -86,7 +117,15 @@ parse_args() {
       -HBB) [ $# -ge 2 ] || { echo "-HBB requires a username" >&2; exit 2; }; add_hbb_header "$2" || exit 2; shift 2 ;;
       --no-headers) NO_HEADERS=1; shift ;;
       --rate) [ $# -ge 2 ] || { echo "--rate requires a number" >&2; exit 2; }; RATE="$2"; shift 2 ;;
+      --wb-rate) [ $# -ge 2 ] || { echo "--wb-rate requires a number" >&2; exit 2; }; WB_RATE="$2"; shift 2 ;;
+      --wb-retries) [ $# -ge 2 ] || { echo "--wb-retries requires a number" >&2; exit 2; }; FETCH_RETRIES="$2"; shift 2 ;;
+      --wb-backoff) [ $# -ge 2 ] || { echo "--wb-backoff requires a number" >&2; exit 2; }; FETCH_BACKOFF="$2"; shift 2 ;;
+      --versions) [ $# -ge 2 ] || { echo "--versions requires a number" >&2; exit 2; }; VERSIONS="$2"; shift 2 ;;
+      --pattern) [ $# -ge 2 ] || { echo "--pattern requires a regex" >&2; exit 2; }; EXTRA_PATTERNS+=("$2"); shift 2 ;;
       --verify) VERIFY=1; shift ;;
+      --fetch-archive) FETCH_ARCHIVE=1; shift ;;
+      --cloud-archive) CLOUD_ARCHIVE=1; shift ;;
+      --include-live) INCLUDE_LIVE=1; shift ;;
       --force)  FORCE=1; shift ;;
       --only) [ $# -ge 2 ] || { echo "--only requires a phase" >&2; exit 2; }; ONLY="$2"; shift 2 ;;
       --yes) YES=1; shift ;;
@@ -121,9 +160,16 @@ parse_args() {
     exit 2
   fi
 
+  case "$VERSIONS" in ''|*[!0-9]*|0) echo "--versions must be a positive integer" >&2; exit 2 ;; esac
+  printf '%s' "$WB_RATE" | grep -Eq '^([0-9]+([.][0-9]*)?|[.][0-9]+)$' && awk -v r="$WB_RATE" 'BEGIN{exit !(r>0)}' \
+    || { echo "--wb-rate must be a positive number (decimals ok)" >&2; exit 2; }
+  case "$FETCH_RETRIES" in ''|*[!0-9]*|0) echo "--wb-retries must be a positive integer" >&2; exit 2 ;; esac
+  case "$FETCH_BACKOFF" in ''|*[!0-9]*|0) echo "--wb-backoff must be a positive integer (seconds)" >&2; exit 2 ;; esac
+  export FETCH_RETRIES FETCH_BACKOFF
+
   if [ -n "$ONLY" ]; then
     case "$ONLY" in
-      collect|scope|split|verify|summary) ;;
+      collect|scope|split|verify|archive_filter|archive_dead|archive_fetch|archive_cloud|summary) ;;
       *) echo "invalid --only phase '$ONLY'" >&2; exit 2 ;;
     esac
   fi
@@ -157,7 +203,31 @@ set_paths() {
   JS_URLS="$URL_DIR/js_urls.txt"
   OTHER_URLS="$URL_DIR/other_urls.txt"
   VERIFIED="$URL_DIR/archive_verified.txt"
+  CANDIDATES="$URL_DIR/archive_candidates.txt"
+  DEAD_CANDIDATES="$URL_DIR/archive_dead_candidates.txt"
+  ARCHIVE_FILES_DIR="$URL_DIR/archive_files"
+  MANIFEST="$ARCHIVE_FILES_DIR/manifest.tsv"
+  CLOUD_REFS="$ARCHIVE_FILES_DIR/cloud_refs.tsv"
   SUMMARY="$SUM_DIR/04.summary.txt"
+}
+
+hash12() { printf '%s' "$1" | sha1sum | cut -c1-12; }
+
+url_ext() {
+  local p ext
+  p=$(printf '%s' "$1" | sed -E 's/[?#].*$//')
+  case "$p" in
+    *.js.map) printf 'js.map' ;;
+    *.tar.gz) printf 'tar.gz' ;;
+    *.*)
+      ext="${p##*.}"
+      if printf '%s' "$ext" | grep -Eq '^[A-Za-z0-9]{1,8}$'; then
+        printf '%s' "$ext" | tr '[:upper:]' '[:lower:]'
+      else
+        printf 'dat'
+      fi ;;
+    *) printf 'dat' ;;
+  esac
 }
 
 # ---------------------------------------------------------------------
@@ -173,6 +243,16 @@ preflight() {
   fi
   if selected verify && [ "$VERIFY" -eq 1 ]; then
     need_tools source httpx curl || blocked=1
+  fi
+  if selected archive_dead && { [ "$FETCH_ARCHIVE" -eq 1 ] || [ "$ONLY" = "archive_dead" ]; }; then
+    if ! resume_ok archive_dead "$DEAD_CANDIDATES"; then
+      need_tools core curl || blocked=1
+    fi
+  fi
+  if selected archive_fetch && { [ "$FETCH_ARCHIVE" -eq 1 ] || [ "$ONLY" = "archive_fetch" ]; }; then
+    if ! resume_ok archive_fetch "$MANIFEST"; then
+      need_tools core curl jq || blocked=1
+    fi
   fi
   local m
   for m in ${MISSING_TOOLS[@]+"${MISSING_TOOLS[@]}"}; do warn "preflight: $m"; done
@@ -296,6 +376,7 @@ phase_verify() {
     warn "verify not confirmed; skipping"
     return 0
   fi
+  TARGET_CONFIRMED=1
   require_headers_or_warn
   begin_phase verify
   HEADERS_ALLOWED=1
@@ -325,7 +406,282 @@ phase_verify() {
 }
 
 # ---------------------------------------------------------------------
-# Phase 5: summary
+# Phase 5: archive_filter (zero target traffic)
+# ---------------------------------------------------------------------
+phase_archive_filter() {
+  selected archive_filter || return 0
+  if [ "$FETCH_ARCHIVE" -ne 1 ] && [ "$ONLY" != "archive_filter" ]; then
+    log "[=] skipped: archive_filter (pass --fetch-archive)"
+    return 0
+  fi
+  log "# ---- Phase 5: Archive filter (high-signal JS/maps/configs/backups) ----"
+  if [ ! -s "$JS_URLS" ] && [ ! -s "$OTHER_URLS" ]; then
+    warn "skipping archive_filter: $JS_URLS and $OTHER_URLS are empty or missing"
+    return 0
+  fi
+  if resume_ok archive_filter "$CANDIDATES"; then return 0; fi
+  begin_phase archive_filter
+
+  local tmp; tmp=$(mktemp)
+  if [ -s "$JS_URLS" ]; then
+    url_scope_filter < "$JS_URLS" | awk -v re="$HS_JS_RE" -v pre="$HS_PATH_RE" '
+      { u=$0; sub(/[?#].*$/, "", u); if (tolower(u) ~ re || tolower(u) ~ pre) print $0 }
+    ' >> "$tmp"
+  fi
+  if [ -s "$OTHER_URLS" ]; then
+    url_scope_filter < "$OTHER_URLS" | awk -v ere="$HS_EXT_RE" -v pre="$HS_PATH_RE" '
+      { u=$0; sub(/[?#].*$/, "", u); if (tolower(u) ~ ere || tolower(u) ~ pre) print $0 }
+    ' >> "$tmp"
+  fi
+  if [ "${#EXTRA_PATTERNS[@]}" -gt 0 ]; then
+    local pat
+    for pat in "${EXTRA_PATTERNS[@]}"; do
+      { [ -s "$JS_URLS" ] && cat "$JS_URLS"; [ -s "$OTHER_URLS" ] && cat "$OTHER_URLS"; } \
+        | url_scope_filter | grep -E "$pat" >> "$tmp" 2>/dev/null || true
+    done
+  fi
+
+  usort < "$tmp" > "$CANDIDATES"
+  rm -f "$tmp"
+
+  log "archive_filter: $(count_lines "$CANDIDATES") high-signal candidate(s)"
+  mark_done archive_filter
+}
+
+# ---------------------------------------------------------------------
+# Phase 6: archive_dead (probe candidates or reuse archive_verified.txt)
+# ---------------------------------------------------------------------
+phase_archive_dead() {
+  selected archive_dead || return 0
+  if [ "$FETCH_ARCHIVE" -ne 1 ] && [ "$ONLY" != "archive_dead" ]; then
+    log "[=] skipped: archive_dead (pass --fetch-archive)"
+    return 0
+  fi
+  log "# ---- Phase 6: Archive dead-on-target check ----"
+  if [ ! -s "$CANDIDATES" ]; then
+    warn "skipping archive_dead: $CANDIDATES is empty or missing"
+    : > "$DEAD_CANDIDATES"
+    return 0
+  fi
+  if resume_ok archive_dead "$DEAD_CANDIDATES"; then return 0; fi
+
+  # Fast path: reuse archive_verified.txt if verify already ran (unless --include-live)
+  if [ -s "$VERIFIED" ] && [ "$INCLUDE_LIVE" -eq 0 ]; then
+    begin_phase archive_dead
+    : > "$DEAD_CANDIDATES"
+    local url
+    while IFS= read -r url; do
+      [ -n "$url" ] || continue
+      if ! awk -F'\t' -v u="$url" '$2==u{found=1; exit} END{exit !found}' "$VERIFIED"; then
+        printf 'dead/unverified\t%s\n' "$url" >> "$DEAD_CANDIDATES"
+      fi
+    done < "$CANDIDATES"
+    log "archive_dead: $(count_lines "$DEAD_CANDIDATES") dead/unverified candidate(s) (derived from archive_verified.txt)"
+    mark_done archive_dead
+    return 0
+  fi
+
+  if [ "$TARGET_CONFIRMED" -eq 0 ]; then
+    if ! confirm_yn "Scope: mode=$SCOPE_MODE root/file=$SCOPE_ROOT exclusions=${#EXCLUDE_PATTERNS[@]}. archive_dead will probe $(count_lines "$CANDIDATES") candidate URL(s) on $TARGET. Proceed? [y/N]"; then
+      warn "archive_dead not confirmed; skipping"
+      return 0
+    fi
+    TARGET_CONFIRMED=1
+  fi
+  require_headers_or_warn
+  begin_phase archive_dead
+  HEADERS_ALLOWED=1
+
+  : > "$DEAD_CANDIDATES"
+  local url host code
+  local -a H=()
+  [ "$NO_HEADERS" -eq 0 ] && H=(${FETCH_H[@]+"${FETCH_H[@]}"})
+  while IFS= read -r url; do
+    [ -n "$url" ] || continue
+    host=$(printf '%s' "$url" | url_to_host)
+    host_in_scope "$host" || continue
+    code=$(curl -sS -I -o /dev/null -w '%{http_code}' --max-time 10 "${H[@]}" "$url" </dev/null 2>>"$LOG_FILE" || echo "000")
+    if [ "$code" = "405" ]; then
+      code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "${H[@]}" "$url" </dev/null 2>>"$LOG_FILE" || echo "000")
+    fi
+    rate_sleep "$RATE"
+    if [ "$INCLUDE_LIVE" -eq 1 ]; then
+      printf '%s\t%s\n' "$code" "$url" >> "$DEAD_CANDIDATES"
+    else
+      case "$code" in
+        404|410|000) printf '%s\t%s\n' "$code" "$url" >> "$DEAD_CANDIDATES" ;;
+      esac
+    fi
+  done < "$CANDIDATES"
+
+  log "archive_dead: $(count_lines "$DEAD_CANDIDATES") candidate(s) selected for Wayback fetch"
+  mark_done archive_dead
+}
+
+# ---------------------------------------------------------------------
+# Phase 7: archive_fetch (third-party Wayback CDX + raw id_ snapshots)
+# ---------------------------------------------------------------------
+phase_archive_fetch() {
+  selected archive_fetch || return 0
+  if [ "$FETCH_ARCHIVE" -ne 1 ] && [ "$ONLY" != "archive_fetch" ]; then
+    log "[=] skipped: archive_fetch (pass --fetch-archive)"
+    return 0
+  fi
+  log "# ---- Phase 7: Archive fetch (Wayback CDX + raw snapshots; third-party only) ----"
+  if [ ! -s "$DEAD_CANDIDATES" ]; then
+    warn "skipping archive_fetch: $DEAD_CANDIDATES is empty or missing"
+    return 0
+  fi
+  if resume_ok archive_fetch "$MANIFEST"; then return 0; fi
+  begin_phase archive_fetch
+  mkdir -p "$ARCHIVE_FILES_DIR"
+
+  [ -f "$MANIFEST" ] || : > "$MANIFEST"
+  local live_code url h ext enc cdx_url cdx_tmp ts_list ts wb_url out_file saved=0
+  cdx_tmp=$(mktemp)
+  local CHECKED="$ARCHIVE_FILES_DIR/.cdx_checked" FAILED="$ARCHIVE_FILES_DIR/.fetch_failed" failed=0 empty=0
+  [ "$FORCE" -eq 1 ] && : > "$CHECKED"
+  [ -f "$CHECKED" ] || : > "$CHECKED"
+  : > "$FAILED"
+
+  while IFS=$'\t' read -r live_code url; do
+    [ -n "$url" ] || continue
+    if grep -qxF "${VERSIONS}	${url}" "$CHECKED" 2>/dev/null; then continue; fi   # CDX already completed for this URL
+    h=$(hash12 "$url")
+    ext=$(url_ext "$url")
+    enc=$(jq -rn --arg u "$url" '$u|@uri')
+    cdx_url="https://web.archive.org/cdx/search/cdx?url=${enc}&output=json&fl=timestamp&filter=statuscode:200&collapse=digest&limit=-${VERSIONS}"
+
+        local cdx_rc=0
+    fetch_url --third-party "$cdx_url" "$cdx_tmp" "$WB_RATE" 20 || cdx_rc=$?
+    if [ "$cdx_rc" -eq 2 ]; then
+      # Permanent HTTP error on CDX lookup: Wayback has no usable index
+      # for this URL. Checkpoint it as "no snapshots" so we don't retry forever.
+      warn "CDX lookup permanently failed for $url; marking as no-snapshots"
+      printf '%s\t%s\n' "$VERSIONS" "$url" >> "$CHECKED"
+      continue
+    elif [ "$cdx_rc" -ne 0 ]; then
+      failed=$((failed + 1)); printf 'cdx\t%s\n' "$url" >> "$FAILED"
+      continue
+    fi
+    ts_list=$(jq -r '.[1:][]? | .[0]' "$cdx_tmp" 2>/dev/null || true)
+    if [ -z "$ts_list" ]; then
+      printf '%s\t%s\n' "$VERSIONS" "$url" >> "$CHECKED"   # lookup succeeded, no 200 snapshots
+      continue
+    fi
+    local url_failed=0
+
+    while IFS= read -r ts; do
+      [ -n "$ts" ] || continue
+      if [ "$VERSIONS" -gt 1 ]; then
+        out_file="$ARCHIVE_FILES_DIR/${h}_${ts}.${ext}"
+      else
+        out_file="$ARCHIVE_FILES_DIR/${h}.${ext}"
+      fi
+      if [ -s "$out_file" ] && [ "$FORCE" -ne 1 ]; then
+        if ! grep -qF "${h}	${live_code}	${ts}	${url}" "$MANIFEST" 2>/dev/null; then
+          printf '%s\t%s\t%s\t%s\n' "$h" "$live_code" "$ts" "$url" >> "$MANIFEST"
+        fi
+        saved=$((saved + 1))
+        continue
+      fi
+
+      wb_url="https://web.archive.org/web/${ts}id_/${url}"
+      local snap_rc=0
+      fetch_url --third-party "$wb_url" "$out_file" "$WB_RATE" 30 || snap_rc=$?
+      if [ "$snap_rc" -eq 0 ]; then
+        if [ ! -s "$out_file" ]; then
+          rm -f "$out_file"
+          empty=$((empty + 1)); warn "empty snapshot dropped: $url ($ts)"
+          continue
+        fi
+        # Enforce 5MB cap (matches 05-har-js-endpoint-recon.sh)
+        if [ "$(wc -c < "$out_file" 2>/dev/null || echo 0)" -gt 5242880 ]; then
+          warn "snapshot over 5MB cap, truncating: $url ($ts)"
+          head -c 5242880 "$out_file" > "${out_file}.cap" && mv "${out_file}.cap" "$out_file"
+        fi
+        if ! grep -qF "${h}	${live_code}	${ts}	${url}" "$MANIFEST" 2>/dev/null; then
+          printf '%s\t%s\t%s\t%s\n' "$h" "$live_code" "$ts" "$url" >> "$MANIFEST"
+        fi
+        saved=$((saved + 1))
+      elif [ "$snap_rc" -eq 2 ]; then
+        # Permanent HTTP error (e.g. 302 purged snapshot, 404): this specific
+        # timestamp is gone forever. Drop it; do NOT fail the whole URL.
+        rm -f "$out_file"
+        empty=$((empty + 1))
+        warn "snapshot permanently unavailable: $url ($ts)"
+      else
+        # Transient failure - retry on next run.
+        rm -f "$out_file"
+        url_failed=1; failed=$((failed + 1)); printf 'snapshot\t%s\t%s\n' "$ts" "$url" >> "$FAILED"
+      fi
+    done <<< "$ts_list"
+    if [ "$url_failed" -eq 0 ]; then printf '%s\t%s\n' "$VERSIONS" "$url" >> "$CHECKED"; fi
+  done < "$DEAD_CANDIDATES"
+
+  rm -f "$cdx_tmp"
+  log "archive_fetch: $saved snapshot(s) saved in $ARCHIVE_FILES_DIR (empty dropped: $empty, failed: $failed)"
+  if [ "$failed" -gt 0 ]; then
+    warn "archive_fetch: $failed request(s) failed after retries -> $FAILED ; phase NOT marked done. Re-run the same command to retry only those (finished URLs are skipped)."
+    return 0
+  fi
+  mark_done archive_fetch
+}
+
+# ---------------------------------------------------------------------
+# Phase 8: archive_cloud (zero network -- scans all_raw.txt + downloaded files)
+# ---------------------------------------------------------------------
+phase_archive_cloud() {
+  selected archive_cloud || return 0
+  if [ "$FETCH_ARCHIVE" -ne 1 ] && [ "$CLOUD_ARCHIVE" -ne 1 ] && [ "$ONLY" != "archive_cloud" ]; then
+    log "[=] skipped: archive_cloud (pass --fetch-archive or --cloud-archive)"
+    return 0
+  fi
+  log "# ---- Phase 8: Archive cloud-hosting extraction (zero network) ----"
+  if resume_ok archive_cloud "$CLOUD_REFS"; then return 0; fi
+  begin_phase archive_cloud
+  mkdir -p "$ARCHIVE_FILES_DIR"
+
+  local tmp m f src_label
+  tmp=$(mktemp)
+
+  _scan_cloud_file() {
+    local file="$1" label="$2"
+    [ -s "$file" ] || return 0
+    grep -Eio "[a-z0-9_.-]*${CLOUD_STOR_RE}" "$file" 2>/dev/null | while IFS= read -r m; do
+      [ -n "$m" ] && printf 'storage\tprovider_url\t%s\t%s\n' "$m" "$label" >> "$tmp"
+    done
+    grep -Eio "$CLOUD_PAAS_RE" "$file" 2>/dev/null | while IFS= read -r m; do
+      [ -n "$m" ] && printf 'paas_cdn\thost\t%s\t%s\n' "$m" "$label" >> "$tmp"
+    done
+    grep -Eio "$CLOUD_KEY_RE" "$file" 2>/dev/null | while IFS= read -r m; do
+      [ -n "$m" ] && printf 'config_hint\tkey_value\t%s\t%s\n' "$m" "$label" >> "$tmp"
+    done
+  }
+
+  [ -s "$ALL_RAW" ] && _scan_cloud_file "$ALL_RAW" "urls/all_raw.txt"
+  if [ -d "$ARCHIVE_FILES_DIR" ]; then
+    for f in "$ARCHIVE_FILES_DIR"/*; do
+      [ -f "$f" ] || continue
+      case "$f" in "$MANIFEST"|"$CLOUD_REFS") continue ;; esac
+      src_label="archive_files/$(basename "$f")"
+      if [ -s "$MANIFEST" ]; then
+        local h_base; h_base=$(basename "$f"); h_base="${h_base%%.*}"; h_base="${h_base%%_*}"
+        local mapped; mapped=$(awk -F'\t' -v k="$h_base" '$1==k{print $4; exit}' "$MANIFEST" 2>/dev/null || true)
+        [ -n "$mapped" ] && src_label="$mapped"
+      fi
+      _scan_cloud_file "$f" "$src_label"
+    done
+  fi
+
+  usort < "$tmp" > "$CLOUD_REFS"
+  rm -f "$tmp"
+  log "archive_cloud: $(count_lines "$CLOUD_REFS") unique cloud reference(s) -> $CLOUD_REFS"
+  mark_done archive_cloud
+}
+
+# ---------------------------------------------------------------------
+# Phase 9: summary
 # ---------------------------------------------------------------------
 phase_summary() {
   selected summary || return 0
@@ -343,6 +699,14 @@ phase_summary() {
       printf '%-18s%s\n' "Verified alive:" "$(count_lines "$VERIFIED")"
     else
       printf '%-18s%s\n' "Verified:"    "skipped (--verify not passed)"
+    fi
+    if [ "$FETCH_ARCHIVE" -eq 1 ] || [ -s "$CANDIDATES" ] || [ -s "$MANIFEST" ]; then
+      printf '%-18s%s\n' "HS candidates:"  "$(count_lines "$CANDIDATES")"
+      printf '%-18s%s\n' "Dead/selected:"  "$(count_lines "$DEAD_CANDIDATES")"
+      printf '%-18s%s\n' "Snapshots:"      "$(count_lines "$MANIFEST")"
+    fi
+    if [ "$FETCH_ARCHIVE" -eq 1 ] || [ "$CLOUD_ARCHIVE" -eq 1 ] || [ -s "$CLOUD_REFS" ]; then
+      printf '%-18s%s\n' "Cloud refs:"     "$(count_lines "$CLOUD_REFS")"
     fi
     printf '%-18s%s\n' "Target root:"   "$ROOT"
   } > "$SUMMARY"
@@ -390,6 +754,10 @@ main() {
   phase_scope
   phase_split
   phase_verify
+  phase_archive_filter
+  phase_archive_dead
+  phase_archive_fetch
+  phase_archive_cloud
   local ONLY_SAVE="$ONLY"; ONLY=""
   phase_summary
   ONLY="$ONLY_SAVE"
