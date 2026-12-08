@@ -624,8 +624,7 @@ rate_sleep() { # <requests_per_second>  (decimals allowed: 0.5 = one request / 2
 #   - attaches FETCH_H only if HEADERS_ALLOWED=1 and neither --no-headers
 #     (per-call) nor NO_HEADERS (run-wide) is set, and not --third-party
 #   - logs the redacted command; sleeps per rate; never aborts the script
-#   - returns 0 on success, 1 on transient failure (after retries),
-#     2 on permanent HTTP error (3xx/4xx except 408/429; caller checkpoints)
+#   - returns 0 on a completed HTTP exchange, 1 on refusal / curl failure
 # =======================================================================
 fetch_url() {
   local no_hdr=0 third_party=0
@@ -661,17 +660,14 @@ fetch_url() {
     # connection resets/timeouts and on HTTP 429/5xx. Never touches the target.
     local tries="${FETCH_RETRIES:-4}" base="${FETCH_BACKOFF:-10}" attempt=1 code wait
     while :; do
-      cmdlog "[fetch_url] (try $attempt/$tries) $(cmd_str curl -sS --compressed --max-time "$timeout" "$url" -o "$out")"
-      code=$(curl -sS --compressed --max-time "$timeout" -w '%{http_code}' "$url" -o "$out" </dev/null 2>>"$LOG_FILE")
+      cmdlog "[fetch_url] (try $attempt/$tries) $(cmd_str curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time "$timeout" "$url" -o "$out")"
+      # [C1] -L: Wayback id_ may 302 to the nearest capture; bounded + https-only so it cannot wander
+      code=$(curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time "$timeout" -w '%{http_code}' "$url" -o "$out" </dev/null 2>>"$LOG_FILE")
       rc=$?
       if [ "$rc" -eq 0 ]; then
         case "$code" in
           2??) rate_sleep "$rate"; return 0 ;;
-          408|429|5??) rc=99 ;;                   # timeout/throttled/server error -> retry
-          3??|4??)                                # permanent HTTP error -> do NOT retry
-             rm -f "$out"; rate_sleep "$rate"
-             warn "fetch got HTTP $code (permanent, not retrying): $url"
-             return 2 ;;
+          429|5??) rc=99 ;;                       # throttled / server error -> retry
           *) rm -f "$out"; rate_sleep "$rate"
              warn "fetch got HTTP $code: $url"; return 1 ;;
         esac

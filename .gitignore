@@ -1,0 +1,4 @@
+
+# Recon output logs and large URL dumps
+recon_target/
+*.log

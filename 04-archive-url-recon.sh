@@ -36,17 +36,30 @@ CLOUD_ARCHIVE=0
 INCLUDE_LIVE=0
 VERSIONS=1
 TARGET_CONFIRMED=0
+SNAPSHOT_MODE="both"        # [C9] latest|oldest|both
+INVENTORY=0                 # [C10]
+INVENTORY_RATE=""           # default: same as --wb-rate
+MAX_CAPTURES_PER_URL=500
+MAX_URLS=0                  # [C13] cap on archive_scoped.txt (0 = unlimited)
+GAU_FC=""                   # [C11] e.g. 404 (opt-in; see usage)
+GF_ENABLE=0                 # [C16]
+GF_CUSTOM=0
+declare -a GF_PATTERNS=(ssrf redirect xss sqli idor lfi rce ssti)
 OUT_DIR=""
 EXACT_SCOPE_FILE=""
 TARGET=""
 declare -a EXTRA_PATTERNS=()
 
-PHASES=(collect scope split verify archive_filter archive_dead archive_fetch archive_cloud summary)
+PHASES=(collect scope split verify archive_filter archive_dead archive_inventory archive_fetch archive_cloud summary)
 
 # High-signal archive filter patterns (path/filename before ? or #)
 HS_JS_RE='(config|admin|auth|internal|secret|env|settings|api|debug|private|staging)'
-HS_EXT_RE='\.(js\.map|json|ya?ml|xml|env|sql|bak|old|orig|tmp|swp|log|csv|toml|ini|conf|zip|tar\.gz|wadl|wsdl)$'
-HS_PATH_RE='(swagger|openapi|api-docs|graphql|graphiql)'
+# [C5] broadened. NOTE: pdf/docx/xlsx deliberately NOT included (see --pattern in usage); .git/.svn/.ds_store
+# are anchored to a path segment so ".github" / "forgit" do not match. Everything is matched lowercase.
+HS_EXT_RE='\.(js\.map|json|ya?ml|xml|env|sql|bak|old|orig|tmp|swp|log|csv|toml|ini|conf|zip|tar\.gz|tgz|gz|7z|rar|war|jar|wadl|wsdl|pem|key|pfx|db|sqlite|dump|htpasswd)$'
+HS_PATH_RE='(swagger|openapi|api-docs|graphql|graphiql|actuator|heapdump|phpinfo|(^|/)\.git(/|$)|(^|/)\.svn(/|$)|(^|/)\.ds_store$|jenkins|/debug(/|$)|/backups?(/|$)|/dumps?(/|$))'
+# [C6] static-asset noise: dropped from archive_scoped.txt ONLY (never from all_raw.txt -- script 02 harvests hosts there)
+NOISE_EXT_RE='\.(ttf|woff2?|eot|svg|png|jpe?g|gif|ico|css)(\?|#|$)'
 
 # Cloud indicator patterns (aligned with 03-cloud-asset-recon.sh + PaaS/CDN/path-style)
 CLOUD_STOR_RE='(\.s3\.amazonaws\.com|\.s3-[a-z0-9-]+\.amazonaws\.com|\.blob\.core\.windows\.net|\.storage\.googleapis\.com|storage\.googleapis\.com/[A-Za-z0-9._-]+|\.digitaloceanspaces\.com|\.backblazeb2\.com|\.wasabisys\.com|\.firebaseio\.com|firebasestorage\.googleapis\.com|\.firebasestorage\.app|\.r2\.dev|\.r2\.cloudflarestorage\.com|s3([.-][a-z0-9-]+)?\.amazonaws\.com/[A-Za-z0-9._-]+)'
@@ -87,11 +100,26 @@ Options:
   --wb-rate <N>         Wayback Machine requests/sec, decimals ok (default 0.5)
   --wb-retries <N>      retries per Wayback request on reset/429/5xx (default 4)
   --wb-backoff <S>      first retry wait in seconds, doubles each try (default 10)
-  --versions <N>        distinct Wayback digests to fetch per URL (default 1)
-  --pattern <regex>     extra high-signal regex for archive_filter (repeatable)
+  --versions <N>        distinct content versions to fetch per URL per mode (default 1)
+  --snapshot-mode <m>   latest|oldest|both: which end of the archive timeline to fetch
+                        (default both; files are suffixed _oldest / _latest)
+  --inventory           add archive_inventory: CDX metadata timeline per candidate
+                        (no bodies downloaded; 2 CDX requests per URL)
+  --inventory-rate <N>  inventory requests/sec (default: same as --wb-rate)
+  --max-captures-per-url <N>  inventory CDX row cap per URL (default 500)
+  --max-urls <N>        cap archive_scoped.txt at N URLs (JS + high-signal always kept,
+                        the rest evenly sampled). all_raw.txt is never truncated.
+  --gau-fc <codes>      pass --fc <codes> to gau (e.g. 404). OFF by default: it drops
+                        hostnames that only appear in matching captures, which script 02
+                        harvests from all_raw.txt
+  --gf                  run gf triage over archive_scoped.txt -> urls/gf/<pattern>.txt
+  --gf-pattern <name>   gf pattern (repeatable; replaces the default list; implies --gf)
+                        default: ssrf redirect xss sqli idor lfi rce ssti
+  --pattern <regex>     extra high-signal regex for archive_filter (repeatable),
+                        e.g. --pattern '\.(pdf|docx?|xlsx?)(\?|$)' for office docs
   --force               ignore resume markers, rerun every phase
   --only <phase>        collect|scope|split|verify|archive_filter|archive_dead|
-                        archive_fetch|archive_cloud|summary
+                        archive_inventory|archive_fetch|archive_cloud|gf|summary
   --yes                 skip the y/N scope confirmation (verify/archive_dead)
   -q                    quiet
   -h, --help
@@ -126,6 +154,15 @@ parse_args() {
       --fetch-archive) FETCH_ARCHIVE=1; shift ;;
       --cloud-archive) CLOUD_ARCHIVE=1; shift ;;
       --include-live) INCLUDE_LIVE=1; shift ;;
+      --snapshot-mode) [ $# -ge 2 ] || { echo "--snapshot-mode requires latest|oldest|both" >&2; exit 2; }; SNAPSHOT_MODE="$2"; shift 2 ;;
+      --inventory) INVENTORY=1; shift ;;
+      --inventory-rate) [ $# -ge 2 ] || { echo "--inventory-rate requires a number" >&2; exit 2; }; INVENTORY_RATE="$2"; shift 2 ;;
+      --max-captures-per-url) [ $# -ge 2 ] || { echo "--max-captures-per-url requires a number" >&2; exit 2; }; MAX_CAPTURES_PER_URL="$2"; shift 2 ;;
+      --max-urls) [ $# -ge 2 ] || { echo "--max-urls requires a number" >&2; exit 2; }; MAX_URLS="$2"; shift 2 ;;
+      --gau-fc) [ $# -ge 2 ] || { echo "--gau-fc requires status code(s)" >&2; exit 2; }; GAU_FC="$2"; shift 2 ;;
+      --gf) GF_ENABLE=1; shift ;;
+      --gf-pattern) [ $# -ge 2 ] || { echo "--gf-pattern requires a name" >&2; exit 2; }
+        GF_ENABLE=1; if [ "$GF_CUSTOM" -eq 0 ]; then GF_PATTERNS=(); GF_CUSTOM=1; fi; GF_PATTERNS+=("$2"); shift 2 ;;
       --force)  FORCE=1; shift ;;
       --only) [ $# -ge 2 ] || { echo "--only requires a phase" >&2; exit 2; }; ONLY="$2"; shift 2 ;;
       --yes) YES=1; shift ;;
@@ -166,10 +203,17 @@ parse_args() {
   case "$FETCH_RETRIES" in ''|*[!0-9]*|0) echo "--wb-retries must be a positive integer" >&2; exit 2 ;; esac
   case "$FETCH_BACKOFF" in ''|*[!0-9]*|0) echo "--wb-backoff must be a positive integer (seconds)" >&2; exit 2 ;; esac
   export FETCH_RETRIES FETCH_BACKOFF
+  case "$SNAPSHOT_MODE" in latest|oldest|both) ;; *) echo "--snapshot-mode must be latest, oldest or both" >&2; exit 2 ;; esac
+  case "$MAX_CAPTURES_PER_URL" in ''|*[!0-9]*|0) echo "--max-captures-per-url must be a positive integer" >&2; exit 2 ;; esac
+  case "$MAX_URLS" in ''|*[!0-9]*) echo "--max-urls must be a non-negative integer" >&2; exit 2 ;; esac
+  case "$GAU_FC" in *[!0-9,]*) echo "--gau-fc takes comma-separated status codes" >&2; exit 2 ;; esac
+  [ -n "$INVENTORY_RATE" ] || INVENTORY_RATE="$WB_RATE"
+  printf '%s' "$INVENTORY_RATE" | grep -Eq '^([0-9]+([.][0-9]*)?|[.][0-9]+)$' && awk -v r="$INVENTORY_RATE" 'BEGIN{exit !(r>0)}' \
+    || { echo "--inventory-rate must be a positive number" >&2; exit 2; }
 
   if [ -n "$ONLY" ]; then
     case "$ONLY" in
-      collect|scope|split|verify|archive_filter|archive_dead|archive_fetch|archive_cloud|summary) ;;
+      collect|scope|split|verify|archive_filter|archive_dead|archive_inventory|archive_fetch|archive_cloud|gf|summary) ;;
       *) echo "invalid --only phase '$ONLY'" >&2; exit 2 ;;
     esac
   fi
@@ -208,6 +252,11 @@ set_paths() {
   ARCHIVE_FILES_DIR="$URL_DIR/archive_files"
   MANIFEST="$ARCHIVE_FILES_DIR/manifest.tsv"
   CLOUD_REFS="$ARCHIVE_FILES_DIR/cloud_refs.tsv"
+  NOISE_URLS="$URL_DIR/archive_noise.txt"
+  CONFIG_URLS="$URL_DIR/config_urls.txt"
+  INVENTORY_TSV="$URL_DIR/archive_inventory.tsv"
+  SNAPSHOT_TIMES="$URL_DIR/archive_snapshot_times.tsv"
+  GF_DIR="$URL_DIR/gf"
   SUMMARY="$SUM_DIR/04.summary.txt"
 }
 
@@ -242,7 +291,10 @@ preflight() {
     fi
   fi
   if selected verify && [ "$VERIFY" -eq 1 ]; then
-    need_tools source httpx curl || blocked=1
+    need_tools core curl || blocked=1          # httpx is optional (preferred when it is ProjectDiscovery's)
+  fi
+  if selected archive_inventory && { [ "$INVENTORY" -eq 1 ] || [ "$ONLY" = "archive_inventory" ]; }; then
+    need_tools core curl jq || blocked=1
   fi
   if selected archive_dead && { [ "$FETCH_ARCHIVE" -eq 1 ] || [ "$ONLY" = "archive_dead" ]; }; then
     if ! resume_ok archive_dead "$DEAD_CANDIDATES"; then
@@ -271,34 +323,73 @@ phase_collect() {
   begin_phase collect
   mkdir -p "$RAW_DIR"
 
-  local attempted=0 succeeded=0
+  local attempted=0 succeeded=0 incomplete=0
+
+  # [C12] per-source checkpoint. A source counts as finished only if its hidden
+  # "<src>.ok" marker exists: a non-empty <src>.txt alone can be the partial output
+  # of an interrupted / failed run, and must not be trusted.
+  _src_done() { [ "$FORCE" -ne 1 ] && [ -f "$RAW_DIR/.$1.ok" ] && [ -s "$RAW_DIR/$1.txt" ]; }
 
   if have gau; then
     attempted=$((attempted + 1))
-    log "running: gau --subs --providers wayback,commoncrawl,otx,urlscan"
-    if gau --subs --providers wayback,commoncrawl,otx,urlscan "$TARGET" > "$RAW_DIR/gau.txt" 2>>"$LOG_FILE"; then
-      succeeded=$((succeeded + 1)); log "gau: $(count_lines "$RAW_DIR/gau.txt") URLs"
-    else warn "gau exited non-zero"; fi
+    if _src_done gau; then
+      log "[=] gau output exists; skipping (--force to re-run)"
+      succeeded=$((succeeded + 1))
+    else
+      rm -f "$RAW_DIR/.gau.ok"
+      local -a gau_cmd=(gau --subs)
+      [ -n "$GAU_FC" ] && gau_cmd+=(--fc "$GAU_FC")
+      gau_cmd+=(--providers wayback,commoncrawl,otx,urlscan "$TARGET")
+      log "running: ${gau_cmd[*]:0:$((${#gau_cmd[@]} - 1))}"
+      if "${gau_cmd[@]}" > "$RAW_DIR/gau.txt" 2>"$RAW_DIR/gau.err"; then
+        cat "$RAW_DIR/gau.err" >> "$LOG_FILE" 2>/dev/null
+        succeeded=$((succeeded + 1)); log "gau: $(count_lines "$RAW_DIR/gau.txt") URLs"
+        # [C11] gau exits 0 even when a provider was throttled mid-run
+        if grep -qiE '429|rate.?limit|too many requests|timeout' "$RAW_DIR/gau.err"; then
+          warn "gau: rate-limit/timeout signature in stderr; results may be INCOMPLETE (not checkpointed; re-run to retry)"
+          incomplete=1
+        else
+          date '+%F %T' > "$RAW_DIR/.gau.ok"
+        fi
+      else
+        cat "$RAW_DIR/gau.err" >> "$LOG_FILE" 2>/dev/null
+        warn "gau exited non-zero"; incomplete=1
+      fi
+    fi
   else
     warn "skipping gau (not installed) -> go install github.com/lc/gau/v2/cmd/gau@latest"
   fi
 
   if have waybackurls; then
     attempted=$((attempted + 1))
-    log "running: waybackurls"
-    if waybackurls "$TARGET" > "$RAW_DIR/waybackurls.txt" 2>>"$LOG_FILE"; then
-      succeeded=$((succeeded + 1)); log "waybackurls: $(count_lines "$RAW_DIR/waybackurls.txt") URLs"
-    else warn "waybackurls exited non-zero"; fi
+    if _src_done waybackurls; then
+      log "[=] waybackurls output exists; skipping (--force to re-run)"
+      succeeded=$((succeeded + 1))
+    else
+      rm -f "$RAW_DIR/.waybackurls.ok"
+      log "running: waybackurls"
+      if waybackurls "$TARGET" > "$RAW_DIR/waybackurls.txt" 2>>"$LOG_FILE"; then
+        succeeded=$((succeeded + 1)); log "waybackurls: $(count_lines "$RAW_DIR/waybackurls.txt") URLs"
+        date '+%F %T' > "$RAW_DIR/.waybackurls.ok"
+      else warn "waybackurls exited non-zero"; incomplete=1; fi
+    fi
   else
     warn "skipping waybackurls (not installed) -> go install github.com/tomnomnom/waybackurls@latest"
   fi
 
   if have waymore; then
     attempted=$((attempted + 1))
-    log "running: waymore -i $TARGET -mode U"
-    if waymore -i "$TARGET" -mode U -oU "$RAW_DIR/waymore.txt" >>"$LOG_FILE" 2>&1; then
-      succeeded=$((succeeded + 1)); log "waymore: $(count_lines "$RAW_DIR/waymore.txt") URLs"
-    else warn "waymore exited non-zero"; fi
+    if _src_done waymore; then
+      log "[=] waymore output exists; skipping (--force to re-run)"
+      succeeded=$((succeeded + 1))
+    else
+      rm -f "$RAW_DIR/.waymore.ok"
+      log "running: waymore -i $TARGET -mode U"
+      if waymore -i "$TARGET" -mode U -oU "$RAW_DIR/waymore.txt" >>"$LOG_FILE" 2>&1; then
+        succeeded=$((succeeded + 1)); log "waymore: $(count_lines "$RAW_DIR/waymore.txt") URLs"
+        date '+%F %T' > "$RAW_DIR/.waymore.ok"
+      else warn "waymore exited non-zero"; incomplete=1; fi
+    fi
   else
     warn "skipping waymore (not installed) -> pip install --break-system-packages waymore"
   fi
@@ -319,27 +410,94 @@ phase_collect() {
 
   cat "$RAW_DIR"/*.txt 2>/dev/null | tr -d '\r' | sed -E 's/[[:space:]]+$//' | grep -Ev '^(#|$)' | usort > "$ALL_RAW"
   log "collected: $(count_lines "$ALL_RAW") unique raw URLs (pre-scope-filter)"
-  mark_done collect
+  if [ "$incomplete" -eq 0 ]; then
+    mark_done collect
+  else
+    warn "collect INCOMPLETE (a source failed or was throttled): not marked done. Re-run the same command; finished sources are skipped."
+  fi
 }
 
 # ---------------------------------------------------------------------
 # Phase 2: scope (no target traffic) -- strip fragments, scope-filter
 # ---------------------------------------------------------------------
+# [C7/C13] split a URL list into "keep verbatim" (JS + high-signal) and "rest".
+_hs_split() { # <in> <keep_out> <rest_out>
+  : > "$2"; : > "$3"
+  HS_EXT_RE="$HS_EXT_RE" HS_PATH_RE="$HS_PATH_RE" awk -v keep="$2" -v rest="$3" '
+    { u=$0; sub(/[?#].*$/,"",u); lu=tolower(u)
+      if (lu ~ /\.(js|mjs)$/ || lu ~ ENVIRON["HS_EXT_RE"] || lu ~ ENVIRON["HS_PATH_RE"]) print $0 > keep
+      else print $0 > rest }' "$1"
+}
+
 phase_scope() {
   selected scope || return 0
   log "# ---- Phase 2: Scope filter ----"
   if [ ! -s "$ALL_RAW" ]; then warn "skipping scope: $ALL_RAW is empty or missing"; return 0; fi
+
+  # [C15] strip URL-embedded credentials (user:pass@host). The class excludes / ? # so
+  # "https://h.com?mail=a@b.com" is NOT touched. Idempotent, so it runs before the resume check.
+  local n_cred
+  n_cred=$(grep -Eic 'https?://[^/@?#]+@' "$ALL_RAW" || true)
+  if [ "${n_cred:-0}" -gt 0 ]; then
+    # Strip (not mask) the userinfo: "REDACTED@host" is still a bogus userinfo that would be sent to the
+    # target (curl turns it into a Basic-auth header) and would not match the archived URL in Wayback CDX.
+    grep -Ei 'https?://[^/@?#]+@' "$ALL_RAW" | sed -E 's|(https?://)[^/@?#]+@|\1|I' | usort > "$URL_DIR/archive_cred_urls.txt"
+    sed -E 's|(https?://)[^/@?#]+@|\1|I' "$ALL_RAW" | usort > "$ALL_RAW.redacted" && mv "$ALL_RAW.redacted" "$ALL_RAW"
+    warn "stripped credentials from $n_cred URL(s) in all_raw.txt (credential-free forms: archive_cred_urls.txt; originals only in urls/raw/*.txt)"
+  fi
+
   if resume_ok scope "$SCOPED"; then return 0; fi
   begin_phase scope
 
-  local n_raw n_scoped
+  local n_raw n_pre n_noise n_scoped pre="$SCOPED.pre"
   n_raw=$(count_lines "$ALL_RAW")
   # strip fragments, then scope-filter
-  sed -E 's/#.*$//' "$ALL_RAW" | grep -Ev '^$' | url_scope_filter | usort > "$SCOPED"
-  n_scoped=$(count_lines "$SCOPED")
-  comm -23 <(sed -E 's/#.*$//' "$ALL_RAW" | grep -Ev '^$' | usort) "$SCOPED" > "$DISCARDED" 2>/dev/null || true
+  sed -E 's/#.*$//' "$ALL_RAW" | grep -Ev '^$' | url_scope_filter | usort > "$pre"
+  n_pre=$(count_lines "$pre")
+  comm -23 <(sed -E 's/#.*$//' "$ALL_RAW" | grep -Ev '^$' | usort) "$pre" > "$DISCARDED" 2>/dev/null || true
+  log "scope filter ($SCOPE_MODE mode): kept $n_pre of $n_raw, discarded $((n_raw - n_pre))"
 
-  log "scope filter ($SCOPE_MODE mode): kept $n_scoped of $n_raw, discarded $((n_raw - n_scoped))"
+  # [C6] static-asset noise -> archive_scoped.txt only (all_raw.txt stays complete)
+  grep -Eiv "$NOISE_EXT_RE" "$pre" > "$SCOPED" || true
+  grep -Ei  "$NOISE_EXT_RE" "$pre" > "$NOISE_URLS" || true
+  rm -f "$pre"
+  n_noise=$(count_lines "$NOISE_URLS")
+  log "noise filter: moved $n_noise static-asset URL(s) to $NOISE_URLS"
+
+  # [C7] semantic de-duplication of the non-high-signal remainder
+  if have uro; then
+    cp "$SCOPED" "$URL_DIR/archive_scoped_full.txt"
+    local keep rest; keep=$(mktemp); rest=$(mktemp)
+    _hs_split "$URL_DIR/archive_scoped_full.txt" "$keep" "$rest"
+    { cat "$keep"; uro < "$rest"; } | usort > "$SCOPED.u"
+    if [ -s "$SCOPED.u" ]; then mv "$SCOPED.u" "$SCOPED"; else rm -f "$SCOPED.u"; warn "uro produced no output; kept the full list"; fi
+    rm -f "$keep" "$rest"
+    log "uro: $(count_lines "$URL_DIR/archive_scoped_full.txt") -> $(count_lines "$SCOPED") URLs (backup: archive_scoped_full.txt)"
+  else
+    warn "uro not installed; skipping de-duplication (pipx install uro)"
+  fi
+
+  # [C13] optional cap on the scoped list (all_raw.txt is never truncated)
+  if [ "$MAX_URLS" -gt 0 ] && [ "$(count_lines "$SCOPED")" -gt "$MAX_URLS" ]; then
+    local ckeep crest nk room stride
+    ckeep=$(mktemp); crest=$(mktemp)
+    cp "$SCOPED" "$URL_DIR/archive_scoped_precap.txt"
+    _hs_split "$SCOPED" "$ckeep" "$crest"
+    nk=$(count_lines "$ckeep")
+    if [ "$nk" -ge "$MAX_URLS" ]; then
+      warn "--max-urls $MAX_URLS is smaller than the $nk JS/high-signal URLs; keeping only the first $MAX_URLS of those"
+      head -n "$MAX_URLS" "$ckeep" > "$SCOPED"
+    else
+      room=$((MAX_URLS - nk))
+      stride=$(( ($(count_lines "$crest") + room - 1) / room ))
+      { cat "$ckeep"; awk -v s="$stride" 'NR % s == 1 || s == 1' "$crest" | head -n "$room"; } | usort > "$SCOPED"
+    fi
+    rm -f "$ckeep" "$crest"
+    warn "capped archive_scoped.txt at $MAX_URLS (was $(count_lines "$URL_DIR/archive_scoped_precap.txt")); JS/high-signal kept, rest sampled evenly"
+  fi
+
+  n_scoped=$(count_lines "$SCOPED")
+  log "scoped URLs for later phases: $n_scoped"
   if [ -s "$SCOPED" ]; then mark_done scope; else warn "no in-scope URLs survived scope filtering"; fi
 }
 
@@ -354,16 +512,29 @@ phase_split() {
   begin_phase split
 
   # JS = path (before ?) ends .js or .mjs
-  awk '{ u=$0; sub(/\?.*$/,"",u); if (u ~ /\.(js|mjs)$/) print $0 }' "$SCOPED" | usort > "$JS_URLS" || : > "$JS_URLS"
-  awk '{ u=$0; sub(/\?.*$/,"",u); if (u !~ /\.(js|mjs)$/) print $0 }' "$SCOPED" | usort > "$OTHER_URLS" || : > "$OTHER_URLS"
+  # [C17] tolower(): "/App.JS" is JS. other_urls.txt stays "everything that is not JS" (what 05/09 already
+  # read); config_urls.txt is an ADDITIONAL subset so existing consumers do not lose those URLs.
+  awk '{ u=$0; sub(/[?#].*$/,"",u); if (tolower(u) ~ /\.(js|mjs)$/) print $0 }' "$SCOPED" | usort > "$JS_URLS" || : > "$JS_URLS"
+  awk '{ u=$0; sub(/[?#].*$/,"",u); if (tolower(u) !~ /\.(js|mjs)$/) print $0 }' "$SCOPED" | usort > "$OTHER_URLS" || : > "$OTHER_URLS"
+  awk '{ u=$0; sub(/[?#].*$/,"",u); if (tolower(u) ~ /\.(json|xml|ya?ml|env|bak|old|sql|zip|tar\.gz)$/) print $0 }' "$SCOPED" | usort > "$CONFIG_URLS" || : > "$CONFIG_URLS"
 
-  log "split: $(count_lines "$JS_URLS") JS URLs, $(count_lines "$OTHER_URLS") other URLs"
+  log "split: $(count_lines "$JS_URLS") JS URLs, $(count_lines "$OTHER_URLS") other URLs ($(count_lines "$CONFIG_URLS") of them config-type -> $CONFIG_URLS)"
   mark_done split
 }
 
 # ---------------------------------------------------------------------
 # Phase 4: verify (OPTIONAL -- the only phase that hits the target)
 # ---------------------------------------------------------------------
+# [C8] The Python "httpx" CLI shares its name with ProjectDiscovery's httpx. Only accept the latter.
+_pd_httpx() {
+  local b
+  for b in httpx-toolkit httpx; do
+    have "$b" || continue
+    if "$b" -h 2>&1 | grep -q -- '-rate-limit'; then printf '%s' "$b"; return 0; fi
+  done
+  return 1
+}
+
 phase_verify() {
   selected verify || return 0
   if [ "$VERIFY" -ne 1 ]; then log "[=] skipped: verify (pass --verify; this is the only phase that sends requests to $TARGET)"; return 0; fi
@@ -381,7 +552,32 @@ phase_verify() {
   begin_phase verify
   HEADERS_ALLOWED=1
 
-  : > "$VERIFIED"
+  # [C8] httpx path (needs ProjectDiscovery httpx + jq). Records .input, never .url: archive_dead
+  # joins on the exact string we passed in, and httpx may normalise .url.
+  local hx=""; hx=$(_pd_httpx) || hx=""
+  if [ -n "$hx" ] && have jq && [ "$DRY_RUN" -ne 1 ]; then
+    local -a HA=()
+    [ "$NO_HEADERS" -eq 0 ] && HA=(${FETCH_H[@]+"${FETCH_H[@]}"})
+    local jl; jl=$(mktemp)
+    # no -follow-redirects on purpose: a redirect could leave scope, and the status we want is the URL's own
+    cmdlog "[httpx verify] $(cmd_str "$hx" -l "$SCOPED" -rl "$RATE" -threads 10 ${HA[@]+"${HA[@]}"})"
+    "$hx" -l "$SCOPED" -rl "$RATE" -threads 10 -timeout 10 -retries 0 -json -silent \
+          -mc 200,201,202,203,204,205,206,300,301,302,303,304,307,308,401,403,405 \
+          -o "$jl" ${HA[@]+"${HA[@]}"} </dev/null 2>>"$LOG_FILE"
+    # whitelist the same statuses the curl loop records (defence in depth: a 404 row must never count as "alive")
+    jq -r '[.status_code, (.input // .url), .content_length, .content_type] | @tsv' "$jl" 2>/dev/null \
+      | awk -F'\t' '$1 ~ /^(2|3)[0-9][0-9]$/ || $1 == 401 || $1 == 403 || $1 == 405' > "$VERIFIED.part"
+    rm -f "$jl"
+    mv -f "$VERIFIED.part" "$VERIFIED"
+    log "verify (httpx): $(count_lines "$VERIFIED") URLs returned a recorded status (of $(count_lines "$SCOPED") probed)"
+    if [ -s "$VERIFIED" ]; then mark_done verify; else warn "httpx recorded no live URL -> verify hard-fails"; HARD_FAIL=1; fi
+    return 0
+  fi
+  warn "ProjectDiscovery httpx and/or jq not found; falling back to the slower curl loop"
+
+  # fallback curl loop: write to .part and only publish on completion, so an interrupted run
+  # can never leave a half-filled archive_verified.txt behind
+  : > "$VERIFIED.part"
   local url out code attempted=0 ok=0
   while IFS= read -r url; do
     [ -n "$url" ] || continue
@@ -395,10 +591,11 @@ phase_verify() {
     code=$(curl -sS -o "$out" -w '%{http_code}' --max-time 10 "${H[@]}" "$url" </dev/null 2>>"$LOG_FILE" || echo "000")
     rate_sleep "$RATE"
     case "$code" in
-      2??|3??|401|403|405) printf '%s\t%s\n' "$code" "$url" >> "$VERIFIED"; ok=$((ok + 1)) ;;
+      2??|3??|401|403|405) printf '%s\t%s\n' "$code" "$url" >> "$VERIFIED.part"; ok=$((ok + 1)) ;;
     esac
     rm -f "$out"
   done < "$SCOPED"
+  mv -f "$VERIFIED.part" "$VERIFIED"
 
   log "verify: $(count_lines "$VERIFIED") URLs returned a recorded status (of $attempted probed)"
   if [ "$attempted" -gt 0 ] && [ "$ok" -eq 0 ]; then warn "every verify probe failed -> verify hard-fails"; HARD_FAIL=1; fi
@@ -410,8 +607,8 @@ phase_verify() {
 # ---------------------------------------------------------------------
 phase_archive_filter() {
   selected archive_filter || return 0
-  if [ "$FETCH_ARCHIVE" -ne 1 ] && [ "$ONLY" != "archive_filter" ]; then
-    log "[=] skipped: archive_filter (pass --fetch-archive)"
+  if [ "$FETCH_ARCHIVE" -ne 1 ] && [ "$INVENTORY" -ne 1 ] && [ "$ONLY" != "archive_filter" ]; then
+    log "[=] skipped: archive_filter (pass --fetch-archive or --inventory)"
     return 0
   fi
   log "# ---- Phase 5: Archive filter (high-signal JS/maps/configs/backups) ----"
@@ -424,13 +621,14 @@ phase_archive_filter() {
 
   local tmp; tmp=$(mktemp)
   if [ -s "$JS_URLS" ]; then
-    url_scope_filter < "$JS_URLS" | awk -v re="$HS_JS_RE" -v pre="$HS_PATH_RE" '
-      { u=$0; sub(/[?#].*$/, "", u); if (tolower(u) ~ re || tolower(u) ~ pre) print $0 }
+    # [E2] regexes via ENVIRON: awk -v would process "\." as an escape (gawk turns it into "." = any char)
+    url_scope_filter < "$JS_URLS" | HS_JS_RE="$HS_JS_RE" HS_PATH_RE="$HS_PATH_RE" awk '
+      { u=$0; sub(/[?#].*$/, "", u); lu=tolower(u); if (lu ~ ENVIRON["HS_JS_RE"] || lu ~ ENVIRON["HS_PATH_RE"]) print $0 }
     ' >> "$tmp"
   fi
   if [ -s "$OTHER_URLS" ]; then
-    url_scope_filter < "$OTHER_URLS" | awk -v ere="$HS_EXT_RE" -v pre="$HS_PATH_RE" '
-      { u=$0; sub(/[?#].*$/, "", u); if (tolower(u) ~ ere || tolower(u) ~ pre) print $0 }
+    url_scope_filter < "$OTHER_URLS" | HS_EXT_RE="$HS_EXT_RE" HS_PATH_RE="$HS_PATH_RE" awk '
+      { u=$0; sub(/[?#].*$/, "", u); lu=tolower(u); if (lu ~ ENVIRON["HS_EXT_RE"] || lu ~ ENVIRON["HS_PATH_RE"]) print $0 }
     ' >> "$tmp"
   fi
   if [ "${#EXTRA_PATTERNS[@]}" -gt 0 ]; then
@@ -465,8 +663,9 @@ phase_archive_dead() {
   fi
   if resume_ok archive_dead "$DEAD_CANDIDATES"; then return 0; fi
 
-  # Fast path: reuse archive_verified.txt if verify already ran (unless --include-live)
-  if [ -s "$VERIFIED" ] && [ "$INCLUDE_LIVE" -eq 0 ]; then
+  # Fast path: reuse archive_verified.txt if verify COMPLETED (unless --include-live).
+  # [E1] -s alone is not proof of completion (an interrupted verify leaves a partial file); require the marker.
+  if [ -s "$VERIFIED" ] && [ -f "$(_marker verify)" ] && [ "$INCLUDE_LIVE" -eq 0 ]; then
     begin_phase archive_dead
     : > "$DEAD_CANDIDATES"
     local url
@@ -501,7 +700,8 @@ phase_archive_dead() {
     host=$(printf '%s' "$url" | url_to_host)
     host_in_scope "$host" || continue
     code=$(curl -sS -I -o /dev/null -w '%{http_code}' --max-time 10 "${H[@]}" "$url" </dev/null 2>>"$LOG_FILE" || echo "000")
-    if [ "$code" = "405" ]; then
+    # [C14] WAFs often answer HEAD with 403 but serve GET; retry those with GET as well as 405
+    if [ "$code" = "405" ] || [ "$code" = "403" ]; then
       code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "${H[@]}" "$url" </dev/null 2>>"$LOG_FILE" || echo "000")
     fi
     rate_sleep "$RATE"
@@ -516,6 +716,83 @@ phase_archive_dead() {
 
   log "archive_dead: $(count_lines "$DEAD_CANDIDATES") candidate(s) selected for Wayback fetch"
   mark_done archive_dead
+}
+
+# ---------------------------------------------------------------------
+# [C10] Phase 6b: archive_inventory (third-party CDX metadata only; no snapshot bodies)
+# ---------------------------------------------------------------------
+phase_archive_inventory() {
+  selected archive_inventory || return 0
+  if [ "$INVENTORY" -ne 1 ] && [ "$ONLY" != "archive_inventory" ]; then
+    log "[=] skipped: archive_inventory (pass --inventory)"
+    return 0
+  fi
+  log "# ---- Phase 6b: Archive inventory (CDX metadata only; no snapshot download) ----"
+  if [ ! -s "$CANDIDATES" ]; then
+    warn "skipping archive_inventory: $CANDIDATES is empty or missing (run archive_filter first)"
+    return 0
+  fi
+  if resume_ok archive_inventory "$INVENTORY_TSV"; then return 0; fi
+  begin_phase archive_inventory
+
+  local TAB=$'\t' src="$CANDIDATES" IFAIL="$URL_DIR/.inventory_failed"
+  local url enc tmp_json tmp_txt rows total unique first last capped n failed=0 done_list
+  done_list=$(mktemp); : > "$IFAIL"
+  # resumable per URL: an interrupted run keeps finished rows; --force starts over
+  if [ "$FORCE" -ne 1 ] && [ -s "$INVENTORY_TSV" ] && [ -s "$SNAPSHOT_TIMES" ]; then
+    tail -n +2 "$INVENTORY_TSV" | cut -f1 > "$done_list"
+  else
+    printf 'url\ttotal_captures\tunique_snapshots\tfirst_seen\tlast_seen\tcapped\n' > "$INVENTORY_TSV"
+    printf 'url\ttimestamp\tdigest\tstatus\tlength\n' > "$SNAPSHOT_TIMES"
+  fi
+  n=$(count_lines "$src")
+  log "archive_inventory: $n URL(s), 2 CDX request(s) each at $INVENTORY_RATE req/s (~$(awk -v n="$n" -v r="$INVENTORY_RATE" 'BEGIN{printf "%d", n*2/r/60}') min)"
+
+  while IFS= read -r url; do
+    [ -n "$url" ] || continue
+    if grep -qxF -- "$url" "$done_list" 2>/dev/null; then continue; fi
+    enc=$(jq -rn --arg u "$url" '$u|@uri')
+    tmp_json=$(mktemp); tmp_txt=$(mktemp); rows=$(mktemp)
+
+    # (1) content versions: collapse=digest is correct HERE (it yields one row per content run)
+    # (2) true capture count + true last capture: last N rows (limit=-N); first_seen comes from (1)
+    if ! fetch_url --third-party \
+           "https://web.archive.org/cdx/search/cdx?url=${enc}&output=json&fl=timestamp,digest,statuscode,length&filter=statuscode:200&collapse=digest&limit=${MAX_CAPTURES_PER_URL}" \
+           "$tmp_json" "$INVENTORY_RATE" 60 \
+       || ! fetch_url --third-party \
+           "https://web.archive.org/cdx/search/cdx?url=${enc}&fl=timestamp&filter=statuscode:200&limit=-${MAX_CAPTURES_PER_URL}" \
+           "$tmp_txt" "$INVENTORY_RATE" 60; then
+      failed=$((failed + 1)); printf '%s\n' "$url" >> "$IFAIL"
+      rm -f "$tmp_json" "$tmp_txt" "$rows"; continue
+    fi
+
+    unique=0; first=""
+    if [ -s "$tmp_json" ] && jq -e . "$tmp_json" >/dev/null 2>&1; then
+      jq -r '.[1:][]? | @tsv' "$tmp_json" 2>/dev/null | while IFS=$'\t' read -r ts dig st len; do
+        [ -n "$ts" ] && printf '%s\t%s\t%s\t%s\t%s\n' "$url" "$ts" "$dig" "$st" "$len"
+      done > "$rows"
+      unique=$(cut -f3 "$rows" | usort | grep -c . || true)       # distinct contents (A,B,A = 2)
+      first=$(head -n1 "$rows" | cut -f2)
+    fi
+    total=$(grep -cE '^[0-9]{14}' "$tmp_txt" 2>/dev/null || true)
+    last=$(tail -n1 "$tmp_txt" 2>/dev/null | grep -oE '^[0-9]{14}' || true)
+    capped=0
+    [ "${total:-0}" -ge "$MAX_CAPTURES_PER_URL" ] && capped=1
+    [ "$(count_lines "$rows")" -ge "$MAX_CAPTURES_PER_URL" ] && capped=1
+
+    cat "$rows" >> "$SNAPSHOT_TIMES"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$url" "${total:-0}" "${unique:-0}" "${first:--}" "${last:--}" "$capped" >> "$INVENTORY_TSV"
+    rm -f "$tmp_json" "$tmp_txt" "$rows"
+  done < "$src"
+  rm -f "$done_list"
+
+  log "archive_inventory: $(($(count_lines "$INVENTORY_TSV") - 1)) URL(s) -> $INVENTORY_TSV"
+  log "archive_inventory: timeline -> $SNAPSHOT_TIMES"
+  if [ "$failed" -gt 0 ]; then
+    warn "archive_inventory: $failed URL(s) failed after retries -> $IFAIL ; phase NOT marked done; re-run to retry only those"
+    return 0
+  fi
+  mark_done archive_inventory
 }
 
 # ---------------------------------------------------------------------
@@ -537,86 +814,89 @@ phase_archive_fetch() {
   mkdir -p "$ARCHIVE_FILES_DIR"
 
   [ -f "$MANIFEST" ] || : > "$MANIFEST"
-  local live_code url h ext enc cdx_url cdx_tmp ts_list ts wb_url out_file saved=0
+  local TAB=$'\t' live_code url h ext enc cdx_url cdx_tmp ts_list ts wb_url out_file saved=0
+  local mode order fetch_n seen_ts url_failed ckey
   cdx_tmp=$(mktemp)
   local CHECKED="$ARCHIVE_FILES_DIR/.cdx_checked" FAILED="$ARCHIVE_FILES_DIR/.fetch_failed" failed=0 empty=0
   [ "$FORCE" -eq 1 ] && : > "$CHECKED"
   [ -f "$CHECKED" ] || : > "$CHECKED"
   : > "$FAILED"
 
+  local -a snap_modes=()
+  case "$SNAPSHOT_MODE" in
+    oldest) snap_modes=(oldest) ;;
+    latest) snap_modes=(latest) ;;
+    *)      snap_modes=(oldest latest) ;;
+  esac
+  ckey="${SNAPSHOT_MODE}:${VERSIONS}"      # [C9] checkpoint key includes the mode
+  log "archive_fetch: snapshot-mode=$SNAPSHOT_MODE versions=$VERSIONS wb-rate=$WB_RATE"
+
   while IFS=$'\t' read -r live_code url; do
     [ -n "$url" ] || continue
-    if grep -qxF "${VERSIONS}	${url}" "$CHECKED" 2>/dev/null; then continue; fi   # CDX already completed for this URL
+    if grep -qxF -- "${ckey}${TAB}${url}" "$CHECKED" 2>/dev/null; then continue; fi   # all CDX/snapshot work done
     h=$(hash12 "$url")
     ext=$(url_ext "$url")
     enc=$(jq -rn --arg u "$url" '$u|@uri')
-    cdx_url="https://web.archive.org/cdx/search/cdx?url=${enc}&output=json&fl=timestamp&filter=statuscode:200&collapse=digest&limit=-${VERSIONS}"
+    url_failed=0
+    seen_ts=" "
 
-        local cdx_rc=0
-    fetch_url --third-party "$cdx_url" "$cdx_tmp" "$WB_RATE" 20 || cdx_rc=$?
-    if [ "$cdx_rc" -eq 2 ]; then
-      # Permanent HTTP error on CDX lookup: Wayback has no usable index
-      # for this URL. Checkpoint it as "no snapshots" so we don't retry forever.
-      warn "CDX lookup permanently failed for $url; marking as no-snapshots"
-      printf '%s\t%s\n' "$VERSIONS" "$url" >> "$CHECKED"
-      continue
-    elif [ "$cdx_rc" -ne 0 ]; then
-      failed=$((failed + 1)); printf 'cdx\t%s\n' "$url" >> "$FAILED"
-      continue
-    fi
-    ts_list=$(jq -r '.[1:][]? | .[0]' "$cdx_tmp" 2>/dev/null || true)
-    if [ -z "$ts_list" ]; then
-      printf '%s\t%s\n' "$VERSIONS" "$url" >> "$CHECKED"   # lookup succeeded, no 200 snapshots
-      continue
-    fi
-    local url_failed=0
+    for mode in "${snap_modes[@]}"; do
+      # [C2] No CDX digest-collapsing here: it only merges ADJACENT identical rows, and with limit=-N it
+      # returned the first capture of the newest content run rather than the newest capture.
+      # oldest = ascending, latest = sort=reverse. For --versions >1 we over-fetch rows and
+      # de-duplicate by digest client-side, so "N versions" still means N distinct contents.
+      if [ "$mode" = "oldest" ]; then order=""; else order="&sort=reverse"; fi
+      fetch_n="$VERSIONS"; [ "$VERSIONS" -gt 1 ] && fetch_n=$((VERSIONS * 20))
+      cdx_url="https://web.archive.org/cdx/search/cdx?url=${enc}&output=json&fl=timestamp,digest&filter=statuscode:200${order}&limit=${fetch_n}"
 
-    while IFS= read -r ts; do
-      [ -n "$ts" ] || continue
-      if [ "$VERSIONS" -gt 1 ]; then
-        out_file="$ARCHIVE_FILES_DIR/${h}_${ts}.${ext}"
-      else
-        out_file="$ARCHIVE_FILES_DIR/${h}.${ext}"
-      fi
-      if [ -s "$out_file" ] && [ "$FORCE" -ne 1 ]; then
-        if ! grep -qF "${h}	${live_code}	${ts}	${url}" "$MANIFEST" 2>/dev/null; then
-          printf '%s\t%s\t%s\t%s\n' "$h" "$live_code" "$ts" "$url" >> "$MANIFEST"
-        fi
-        saved=$((saved + 1))
+      # [C3] 60s: filtered CDX queries on big hosts routinely exceed 20s
+      if ! fetch_url --third-party "$cdx_url" "$cdx_tmp" "$WB_RATE" 60; then
+        failed=$((failed + 1)); url_failed=1; printf 'cdx\t%s\t%s\n' "$mode" "$url" >> "$FAILED"
         continue
       fi
+      ts_list=$(jq -r '.[1:][]? | @tsv' "$cdx_tmp" 2>/dev/null | awk -F'\t' '!seen[$2]++ { print $1 }' | head -n "$VERSIONS" || true)
+      [ -n "$ts_list" ] || continue       # lookup worked, no 200 captures for this end of the timeline
 
-      wb_url="https://web.archive.org/web/${ts}id_/${url}"
-      local snap_rc=0
-      fetch_url --third-party "$wb_url" "$out_file" "$WB_RATE" 30 || snap_rc=$?
-      if [ "$snap_rc" -eq 0 ]; then
-        if [ ! -s "$out_file" ]; then
-          rm -f "$out_file"
-          empty=$((empty + 1)); warn "empty snapshot dropped: $url ($ts)"
+      while IFS= read -r ts; do
+        [ -n "$ts" ] || continue
+        case "$seen_ts" in *" $ts "*) continue ;; esac     # oldest == latest capture: fetch once
+        seen_ts="${seen_ts}${ts} "
+        if [ "$VERSIONS" -gt 1 ]; then
+          out_file="$ARCHIVE_FILES_DIR/${h}_${mode}_${ts}.${ext}"
+        else
+          out_file="$ARCHIVE_FILES_DIR/${h}_${mode}.${ext}"
+        fi
+        if [ -s "$out_file" ] && [ "$FORCE" -ne 1 ]; then
+          if ! grep -qF "${h}${TAB}${live_code}${TAB}${ts}${TAB}${url}" "$MANIFEST" 2>/dev/null; then
+            printf '%s\t%s\t%s\t%s\t%s\n' "$h" "$live_code" "$ts" "$url" "$mode" >> "$MANIFEST"
+          fi
+          saved=$((saved + 1))
           continue
         fi
-        # Enforce 5MB cap (matches 05-har-js-endpoint-recon.sh)
-        if [ "$(wc -c < "$out_file" 2>/dev/null || echo 0)" -gt 5242880 ]; then
-          warn "snapshot over 5MB cap, truncating: $url ($ts)"
-          head -c 5242880 "$out_file" > "${out_file}.cap" && mv "${out_file}.cap" "$out_file"
+
+        wb_url="https://web.archive.org/web/${ts}id_/${url}"
+        if fetch_url --third-party "$wb_url" "$out_file" "$WB_RATE" 30; then
+          if [ ! -s "$out_file" ]; then
+            rm -f "$out_file"
+            empty=$((empty + 1)); warn "empty snapshot dropped: $url ($ts)"
+            continue
+          fi
+          # Enforce 5MB cap (matches 05-har-js-endpoint-recon.sh)
+          if [ "$(wc -c < "$out_file" 2>/dev/null || echo 0)" -gt 5242880 ]; then
+            warn "snapshot over 5MB cap, truncating: $url ($ts)"
+            head -c 5242880 "$out_file" > "${out_file}.cap" && mv "${out_file}.cap" "$out_file"
+          fi
+          if ! grep -qF "${h}${TAB}${live_code}${TAB}${ts}${TAB}${url}" "$MANIFEST" 2>/dev/null; then
+            printf '%s\t%s\t%s\t%s\t%s\n' "$h" "$live_code" "$ts" "$url" "$mode" >> "$MANIFEST"
+          fi
+          saved=$((saved + 1))
+        else
+          rm -f "$out_file"
+          url_failed=1; failed=$((failed + 1)); printf 'snapshot\t%s\t%s\t%s\n' "$mode" "$ts" "$url" >> "$FAILED"
         fi
-        if ! grep -qF "${h}	${live_code}	${ts}	${url}" "$MANIFEST" 2>/dev/null; then
-          printf '%s\t%s\t%s\t%s\n' "$h" "$live_code" "$ts" "$url" >> "$MANIFEST"
-        fi
-        saved=$((saved + 1))
-      elif [ "$snap_rc" -eq 2 ]; then
-        # Permanent HTTP error (e.g. 302 purged snapshot, 404): this specific
-        # timestamp is gone forever. Drop it; do NOT fail the whole URL.
-        rm -f "$out_file"
-        empty=$((empty + 1))
-        warn "snapshot permanently unavailable: $url ($ts)"
-      else
-        # Transient failure - retry on next run.
-        rm -f "$out_file"
-        url_failed=1; failed=$((failed + 1)); printf 'snapshot\t%s\t%s\n' "$ts" "$url" >> "$FAILED"
-      fi
-    done <<< "$ts_list"
-    if [ "$url_failed" -eq 0 ]; then printf '%s\t%s\n' "$VERSIONS" "$url" >> "$CHECKED"; fi
+      done <<< "$ts_list"
+    done
+    if [ "$url_failed" -eq 0 ]; then printf '%s\t%s\n' "$ckey" "$url" >> "$CHECKED"; fi
   done < "$DEAD_CANDIDATES"
 
   rm -f "$cdx_tmp"
@@ -648,13 +928,13 @@ phase_archive_cloud() {
   _scan_cloud_file() {
     local file="$1" label="$2"
     [ -s "$file" ] || return 0
-    grep -Eio "[a-z0-9_.-]*${CLOUD_STOR_RE}" "$file" 2>/dev/null | while IFS= read -r m; do
+    grep -Eioa "[a-z0-9_.-]*${CLOUD_STOR_RE}" "$file" 2>/dev/null | while IFS= read -r m; do
       [ -n "$m" ] && printf 'storage\tprovider_url\t%s\t%s\n' "$m" "$label" >> "$tmp"
     done
-    grep -Eio "$CLOUD_PAAS_RE" "$file" 2>/dev/null | while IFS= read -r m; do
+    grep -Eioa "$CLOUD_PAAS_RE" "$file" 2>/dev/null | while IFS= read -r m; do
       [ -n "$m" ] && printf 'paas_cdn\thost\t%s\t%s\n' "$m" "$label" >> "$tmp"
     done
-    grep -Eio "$CLOUD_KEY_RE" "$file" 2>/dev/null | while IFS= read -r m; do
+    grep -Eioa "$CLOUD_KEY_RE" "$file" 2>/dev/null | while IFS= read -r m; do
       [ -n "$m" ] && printf 'config_hint\tkey_value\t%s\t%s\n' "$m" "$label" >> "$tmp"
     done
   }
@@ -670,7 +950,14 @@ phase_archive_cloud() {
         local mapped; mapped=$(awk -F'\t' -v k="$h_base" '$1==k{print $4; exit}' "$MANIFEST" 2>/dev/null || true)
         [ -n "$mapped" ] && src_label="$mapped"
       fi
-      _scan_cloud_file "$f" "$src_label"
+      # [C4] Wayback id_ returns the origin's raw bytes; a gzip body must be decompressed to be greppable
+      local scan_f="$f" dec=""
+      if [ "$(head -c 2 "$f" 2>/dev/null | od -An -tx1 | tr -d ' \n')" = "1f8b" ]; then
+        dec=$(mktemp)
+        if gzip -dc "$f" > "$dec" 2>/dev/null && [ -s "$dec" ]; then scan_f="$dec"; else rm -f "$dec"; dec=""; fi
+      fi
+      _scan_cloud_file "$scan_f" "$src_label"
+      [ -n "$dec" ] && rm -f "$dec"
     done
   fi
 
@@ -681,11 +968,45 @@ phase_archive_cloud() {
 }
 
 # ---------------------------------------------------------------------
+# [C16] gf triage (zero network): URL-parameter classification of archive_scoped.txt
+# ---------------------------------------------------------------------
+run_gf_patterns() {
+  local src="$1"
+  { [ "$GF_ENABLE" -eq 1 ] || [ "${ONLY:-}" = "gf" ]; } && selected gf || return 0
+  if ! have gf; then
+    warn "gf not installed; skipping (go install github.com/tomnomnom/gf@latest)"
+    return 0
+  fi
+  if ! ls "$HOME"/.gf/*.json >/dev/null 2>&1; then
+    warn "no gf patterns in ~/.gf; clone 1ndianl33t/Gf-Patterns or geeknik/Gf-Patterns first"
+    return 0
+  fi
+  [ -s "$src" ] || { warn "gf: source URL list empty"; return 0; }
+
+  mkdir -p "$GF_DIR"
+  local pat out n total=0 avail
+  avail=$(gf -list 2>/dev/null)
+  for pat in "${GF_PATTERNS[@]}"; do
+    if ! printf '%s\n' "$avail" | grep -qxF -- "$pat"; then
+      warn "gf pattern '$pat' not found; skipping"
+      continue
+    fi
+    out="$GF_DIR/${pat}.txt"
+    # gf exits non-zero when nothing matches; that is a normal empty result, not a failure
+    { gf "$pat" < "$src" 2>>"$LOG_FILE" || true; } | usort > "$out"
+    n=$(count_lines "$out")
+    total=$((total + n))
+    log "gf $pat: $n URL(s) -> $out"
+  done
+  log "gf: $total categorized URL(s) across ${#GF_PATTERNS[@]} pattern(s)"
+}
+
+# ---------------------------------------------------------------------
 # Phase 9: summary
 # ---------------------------------------------------------------------
 phase_summary() {
   selected summary || return 0
-  log "# ---- Phase 5: Summary ----"
+  log "# ---- Phase 9: Summary ----"      # [C18] was mislabelled "Phase 5"
   mkdir -p "$SUM_DIR"
   {
     printf '%-18s%s\n' "Target:"        "$TARGET"
@@ -695,6 +1016,9 @@ phase_summary() {
     printf '%-18s%s\n' "Discarded:"     "$(count_lines "$DISCARDED")"
     printf '%-18s%s\n' "JS URLs:"       "$(count_lines "$JS_URLS")"
     printf '%-18s%s\n' "Other URLs:"    "$(count_lines "$OTHER_URLS")"
+    # [C19] summary reflects inventory + gf output
+    [ -s "$CONFIG_URLS" ] && printf '%-18s%s\n' "Config-type URLs:" "$(count_lines "$CONFIG_URLS") (subset of other)"
+    [ -s "$NOISE_URLS" ]  && printf '%-18s%s\n' "Static noise:"    "$(count_lines "$NOISE_URLS") (kept out of scoped)"
     if [ "$VERIFY" -eq 1 ]; then
       printf '%-18s%s\n' "Verified alive:" "$(count_lines "$VERIFIED")"
     else
@@ -704,6 +1028,15 @@ phase_summary() {
       printf '%-18s%s\n' "HS candidates:"  "$(count_lines "$CANDIDATES")"
       printf '%-18s%s\n' "Dead/selected:"  "$(count_lines "$DEAD_CANDIDATES")"
       printf '%-18s%s\n' "Snapshots:"      "$(count_lines "$MANIFEST")"
+    fi
+    if [ -s "$INVENTORY_TSV" ] && [ "$(count_lines "$INVENTORY_TSV")" -gt 1 ]; then
+      printf '%-18s%s\n' "Inventoried:" "$(awk -F'\t' 'NR>1 { n++; t+=$2; u+=$3; if ($6==1) c++ } END { printf "%d URL(s), %d captures, %d unique snapshots%s", n, t, u, (c ? sprintf(" (%d capped)", c) : "") }' "$INVENTORY_TSV")"
+    fi
+    if [ "$GF_ENABLE" -eq 1 ] && [ -d "$GF_DIR" ] && [ -n "$(ls -A "$GF_DIR" 2>/dev/null)" ]; then
+      local g
+      for g in "$GF_DIR"/*.txt; do
+        [ -s "$g" ] && printf '%-18s%s\n' "gf $(basename "$g" .txt):" "$(count_lines "$g")"
+      done
     fi
     if [ "$FETCH_ARCHIVE" -eq 1 ] || [ "$CLOUD_ARCHIVE" -eq 1 ] || [ -s "$CLOUD_REFS" ]; then
       printf '%-18s%s\n' "Cloud refs:"     "$(count_lines "$CLOUD_REFS")"
@@ -753,9 +1086,11 @@ main() {
   phase_collect
   phase_scope
   phase_split
+  run_gf_patterns "$SCOPED"
   phase_verify
   phase_archive_filter
   phase_archive_dead
+  phase_archive_inventory
   phase_archive_fetch
   phase_archive_cloud
   local ONLY_SAVE="$ONLY"; ONLY=""

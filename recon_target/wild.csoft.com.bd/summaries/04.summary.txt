@@ -1,9 +1,11 @@
 Target:           csoft.com.bd
 Scope mode:       regex
-Raw URLs:         164
-Scoped URLs:      164
+Raw URLs:         848
+Scoped URLs:      445
 Discarded:        0
-JS URLs:          0
-Other URLs:       164
+JS URLs:          58
+Other URLs:       387
+Config-type URLs: 10 (subset of other)
+Static noise:     274 (kept out of scoped)
 Verified:         skipped (--verify not passed)
 Target root:      /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd

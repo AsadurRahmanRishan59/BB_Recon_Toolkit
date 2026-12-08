@@ -23,3 +23,11 @@ Route definitions — the current site may hide /beta/, /preview/, /v2/ routes t
 Third-party keys — Google Maps, Stripe (publishable, but pivots), Algolia admin keys, Firebase configs
 
 Script 05 handles exactly this: it pulls JS, beautifies it, runs SecretFinder/GF patterns, and maps endpoints. Archive URLs are one of its inputs (urls/js_urls.txt → 05).
+
+
+
+use xcull instead of uro bcz xcull is built for the front of a bug-bounty or
+penetration-test recon pipeline, where the input is the merged output
+of crawlers and archive sources (gau, waybackurls, katana, hakrawler,
+etc.) and the output is the working set passed to scanners, fuzzers,
+and parameter miners.
