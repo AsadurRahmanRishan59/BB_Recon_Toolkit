@@ -57,7 +57,10 @@ HS_JS_RE='(config|admin|auth|internal|secret|env|settings|api|debug|private|stag
 # [C5] broadened. NOTE: pdf/docx/xlsx deliberately NOT included (see --pattern in usage); .git/.svn/.ds_store
 # are anchored to a path segment so ".github" / "forgit" do not match. Everything is matched lowercase.
 HS_EXT_RE='\.(js\.map|json|ya?ml|xml|env|sql|bak|old|orig|tmp|swp|log|csv|toml|ini|conf|zip|tar\.gz|tgz|gz|7z|rar|war|jar|wadl|wsdl|pem|key|pfx|db|sqlite|dump|htpasswd)$'
-HS_PATH_RE='(swagger|openapi|api-docs|graphql|graphiql|actuator|heapdump|phpinfo|(^|/)\.git(/|$)|(^|/)\.svn(/|$)|(^|/)\.ds_store$|jenkins|/debug(/|$)|/backups?(/|$)|/dumps?(/|$))'
+# [B2] every term is anchored to a path-segment start ("/term"); the end allows only what real endpoints use
+# (/ . or end, plus -ui/-resources for swagger), so product slugs like "/1pc--12v-linear-actuator-motor-g-1.html"
+# or "/swagger-leather-bag.html" no longer match. Matched against the PATH only (see R4), lowercase.
+HS_PATH_RE='(/swagger(-ui|-resources)?([/.]|$)|/openapi([/.]|$)|/api-docs([/.]|$)|/graphql([/.]|$)|/graphiql([/.]|$)|/actuator(/|$)|/heapdump([/.]|$)|/phpinfo([/.]|$)|(^|/)\.git(/|$)|(^|/)\.svn(/|$)|(^|/)\.ds_store$|/jenkins([/.]|$)|/debug(/|$)|/backups?(/|$)|/dumps?(/|$))'
 # [C6] static-asset noise: dropped from archive_scoped.txt ONLY (never from all_raw.txt -- script 02 harvests hosts there)
 NOISE_EXT_RE='\.(ttf|woff2?|eot|svg|png|jpe?g|gif|ico|css)(\?|#|$)'
 
@@ -370,7 +373,8 @@ phase_collect() {
       log "running: waybackurls"
       if waybackurls "$TARGET" > "$RAW_DIR/waybackurls.txt" 2>>"$LOG_FILE"; then
         succeeded=$((succeeded + 1)); log "waybackurls: $(count_lines "$RAW_DIR/waybackurls.txt") URLs"
-        date '+%F %T' > "$RAW_DIR/.waybackurls.ok"
+        if [ -s "$RAW_DIR/waybackurls.txt" ]; then date '+%F %T' > "$RAW_DIR/.waybackurls.ok"
+        else warn "waybackurls returned 0 URLs (exit 0): Wayback is probably erroring/timing out silently; re-run later"; fi
       else warn "waybackurls exited non-zero"; incomplete=1; fi
     fi
   else
@@ -420,12 +424,28 @@ phase_collect() {
 # ---------------------------------------------------------------------
 # Phase 2: scope (no target traffic) -- strip fragments, scope-filter
 # ---------------------------------------------------------------------
+# [R2] Same decision as url_scope_filter (same host extraction rules), but host_in_scope runs once per
+# unique host instead of once per URL: 2.8M URLs took ~17 min in the bash loop, seconds here.
+_scope_filter_fast() { # stdin URLs -> stdout in-scope URLs
+  local all hosts ok; all=$(mktemp); hosts=$(mktemp); ok=$(mktemp)
+  tr -d '\r' | grep -v '^$' > "$all"
+  awk '{ s=$0; sub(/^[A-Za-z][A-Za-z0-9+.-]*:\/\//,"",s); sub(/^\/\//,"",s); sub(/[\/?#].*$/,"",s); sub(/^.*@/,"",s)
+         if (s ~ /^\[/) { sub(/^\[/,"",s); sub(/\].*$/,"",s) } else sub(/:.*$/,"",s); print tolower(s) }' "$all" | LC_ALL=C sort -u > "$hosts"
+  local h
+  while IFS= read -r h; do host_in_scope "$h" && printf '%s\n' "$h"; done < "$hosts" > "$ok"
+  awk -v okf="$ok" 'BEGIN { while ((getline h < okf) > 0) good[h] = 1 }
+       { s=$0; sub(/^[A-Za-z][A-Za-z0-9+.-]*:\/\//,"",s); sub(/^\/\//,"",s); sub(/[\/?#].*$/,"",s); sub(/^.*@/,"",s)
+         if (s ~ /^\[/) { sub(/^\[/,"",s); sub(/\].*$/,"",s) } else sub(/:.*$/,"",s)
+         if (tolower(s) in good) print $0 }' "$all"
+  rm -f "$all" "$hosts" "$ok"
+}
+
 # [C7/C13] split a URL list into "keep verbatim" (JS + high-signal) and "rest".
 _hs_split() { # <in> <keep_out> <rest_out>
   : > "$2"; : > "$3"
   HS_EXT_RE="$HS_EXT_RE" HS_PATH_RE="$HS_PATH_RE" awk -v keep="$2" -v rest="$3" '
-    { u=$0; sub(/[?#].*$/,"",u); lu=tolower(u)
-      if (lu ~ /\.(js|mjs)$/ || lu ~ ENVIRON["HS_EXT_RE"] || lu ~ ENVIRON["HS_PATH_RE"]) print $0 > keep
+    { u=$0; sub(/[?#].*$/,"",u); lu=tolower(u); lp=lu; sub(/^[a-z][a-z0-9+.-]*:\/\/[^\/]*/,"",lp)
+      if (lu ~ /\.(js|mjs)$/ || lu ~ ENVIRON["HS_EXT_RE"] || lp ~ ENVIRON["HS_PATH_RE"]) print $0 > keep
       else print $0 > rest }' "$1"
 }
 
@@ -452,9 +472,10 @@ phase_scope() {
   local n_raw n_pre n_noise n_scoped pre="$SCOPED.pre"
   n_raw=$(count_lines "$ALL_RAW")
   # strip fragments, then scope-filter
-  sed -E 's/#.*$//' "$ALL_RAW" | grep -Ev '^$' | url_scope_filter | usort > "$pre"
+  sed -E 's/#.*$//' "$ALL_RAW" | grep -Ev '^$' | _scope_filter_fast | usort > "$pre"
   n_pre=$(count_lines "$pre")
-  comm -23 <(sed -E 's/#.*$//' "$ALL_RAW" | grep -Ev '^$' | usort) "$pre" > "$DISCARDED" 2>/dev/null || true
+  # [R1] LC_ALL=C: both inputs are C-sorted; comm in another locale mis-pairs lines (Discarded showed 0)
+  LC_ALL=C comm -23 <(sed -E 's/#.*$//' "$ALL_RAW" | grep -Ev '^$' | usort) "$pre" > "$DISCARDED" 2>/dev/null || true
   log "scope filter ($SCOPE_MODE mode): kept $n_pre of $n_raw, discarded $((n_raw - n_pre))"
 
   # [C6] static-asset noise -> archive_scoped.txt only (all_raw.txt stays complete)
@@ -527,10 +548,16 @@ phase_split() {
 # ---------------------------------------------------------------------
 # [C8] The Python "httpx" CLI shares its name with ProjectDiscovery's httpx. Only accept the latter.
 _pd_httpx() {
-  local b
+  # [C8-fix] No "tool -h | grep -q": grep -q exits at the first match, the still-writing tool gets
+  # SIGPIPE (exit 141) and under set -o pipefail the whole pipeline fails -> PD httpx was never detected.
+  # Capture first (|| true), then match with a case glob: no pipe, no SIGPIPE.
+  local b out
   for b in httpx-toolkit httpx; do
     have "$b" || continue
-    if "$b" -h 2>&1 | grep -q -- '-rate-limit'; then printf '%s' "$b"; return 0; fi
+    out=$("$b" -h 2>&1 || true)
+    case "$out" in
+      *-rate-limit*) printf '%s' "$b"; return 0 ;;
+    esac
   done
   return 1
 }
@@ -623,12 +650,14 @@ phase_archive_filter() {
   if [ -s "$JS_URLS" ]; then
     # [E2] regexes via ENVIRON: awk -v would process "\." as an escape (gawk turns it into "." = any char)
     url_scope_filter < "$JS_URLS" | HS_JS_RE="$HS_JS_RE" HS_PATH_RE="$HS_PATH_RE" awk '
-      { u=$0; sub(/[?#].*$/, "", u); lu=tolower(u); if (lu ~ ENVIRON["HS_JS_RE"] || lu ~ ENVIRON["HS_PATH_RE"]) print $0 }
+      { u=$0; sub(/[?#].*$/, "", u); lu=tolower(u); lp=lu; sub(/^[a-z][a-z0-9+.-]*:\/\/[^\/]*/, "", lp)
+        if (lu ~ ENVIRON["HS_JS_RE"] || lp ~ ENVIRON["HS_PATH_RE"]) print $0 }
     ' >> "$tmp"
   fi
   if [ -s "$OTHER_URLS" ]; then
     url_scope_filter < "$OTHER_URLS" | HS_EXT_RE="$HS_EXT_RE" HS_PATH_RE="$HS_PATH_RE" awk '
-      { u=$0; sub(/[?#].*$/, "", u); lu=tolower(u); if (lu ~ ENVIRON["HS_EXT_RE"] || lu ~ ENVIRON["HS_PATH_RE"]) print $0 }
+      { u=$0; sub(/[?#].*$/, "", u); lu=tolower(u); lp=lu; sub(/^[a-z][a-z0-9+.-]*:\/\/[^\/]*/, "", lp)   # [R4] path-only for HS_PATH_RE
+        if (lu ~ ENVIRON["HS_EXT_RE"] || lp ~ ENVIRON["HS_PATH_RE"]) print $0 }
     ' >> "$tmp"
   fi
   if [ "${#EXTRA_PATTERNS[@]}" -gt 0 ]; then
@@ -719,6 +748,10 @@ phase_archive_dead() {
 }
 
 # ---------------------------------------------------------------------
+# [R3] A Wayback outage can answer with an HTML page. Empty body = "no captures"; anything else must parse.
+_cdx_json_ok() { [ ! -s "$1" ] || jq -e . "$1" >/dev/null 2>&1; }
+_cdx_text_ok() { [ ! -s "$1" ] || head -c 14 "$1" | grep -qE '^[0-9]{14}$'; }
+
 # [C10] Phase 6b: archive_inventory (third-party CDX metadata only; no snapshot bodies)
 # ---------------------------------------------------------------------
 phase_archive_inventory() {
@@ -746,7 +779,7 @@ phase_archive_inventory() {
     printf 'url\ttimestamp\tdigest\tstatus\tlength\n' > "$SNAPSHOT_TIMES"
   fi
   n=$(count_lines "$src")
-  log "archive_inventory: $n URL(s), 2 CDX request(s) each at $INVENTORY_RATE req/s (~$(awk -v n="$n" -v r="$INVENTORY_RATE" 'BEGIN{printf "%d", n*2/r/60}') min)"
+  log "archive_inventory: $n URL(s), 2 CDX request(s) each at $INVENTORY_RATE req/s (~$(awk -v n="$n" -v r="$INVENTORY_RATE" 'BEGIN{m=n*2/r/60; if (m<1) printf "<1"; else printf "%d", m+0.5}') min)"
 
   while IFS= read -r url; do
     [ -n "$url" ] || continue
@@ -766,8 +799,13 @@ phase_archive_inventory() {
       rm -f "$tmp_json" "$tmp_txt" "$rows"; continue
     fi
 
+    if ! _cdx_json_ok "$tmp_json" || ! _cdx_text_ok "$tmp_txt"; then
+      warn "inventory: CDX reply is not valid (Wayback outage/throttle page?): $url"
+      failed=$((failed + 1)); printf '%s\n' "$url" >> "$IFAIL"
+      rm -f "$tmp_json" "$tmp_txt" "$rows"; continue
+    fi
     unique=0; first=""
-    if [ -s "$tmp_json" ] && jq -e . "$tmp_json" >/dev/null 2>&1; then
+    if [ -s "$tmp_json" ]; then
       jq -r '.[1:][]? | @tsv' "$tmp_json" 2>/dev/null | while IFS=$'\t' read -r ts dig st len; do
         [ -n "$ts" ] && printf '%s\t%s\t%s\t%s\t%s\n' "$url" "$ts" "$dig" "$st" "$len"
       done > "$rows"
@@ -854,6 +892,11 @@ phase_archive_fetch() {
         failed=$((failed + 1)); url_failed=1; printf 'cdx\t%s\t%s\n' "$mode" "$url" >> "$FAILED"
         continue
       fi
+      if ! _cdx_json_ok "$cdx_tmp"; then
+        warn "CDX reply is not JSON (Wayback outage/throttle page?): $url"
+        failed=$((failed + 1)); url_failed=1; printf 'cdx-bad-reply\t%s\t%s\n' "$mode" "$url" >> "$FAILED"
+        continue
+      fi
       ts_list=$(jq -r '.[1:][]? | @tsv' "$cdx_tmp" 2>/dev/null | awk -F'\t' '!seen[$2]++ { print $1 }' | head -n "$VERSIONS" || true)
       [ -n "$ts_list" ] || continue       # lookup worked, no 200 captures for this end of the timeline
 
@@ -925,18 +968,22 @@ phase_archive_cloud() {
   local tmp m f src_label
   tmp=$(mktemp)
 
+  # [R5] columns 1-4 unchanged; +5 line number inside the scanned file, +6 name_matches_target.
+  # Shared multi-tenant hosts (pages.dev, github.io, ...) prove nothing about the target unless the name does.
+  local tlabel; tlabel=$(printf '%s' "$TARGET" | awk -F. '{ l = (NF >= 2 ? $(NF-1) : $1); print tolower(l) }')
+  [ "${#tlabel}" -ge 3 ] || tlabel=""
   _scan_cloud_file() {
     local file="$1" label="$2"
     [ -s "$file" ] || return 0
-    grep -Eioa "[a-z0-9_.-]*${CLOUD_STOR_RE}" "$file" 2>/dev/null | while IFS= read -r m; do
-      [ -n "$m" ] && printf 'storage\tprovider_url\t%s\t%s\n' "$m" "$label" >> "$tmp"
-    done
-    grep -Eioa "$CLOUD_PAAS_RE" "$file" 2>/dev/null | while IFS= read -r m; do
-      [ -n "$m" ] && printf 'paas_cdn\thost\t%s\t%s\n' "$m" "$label" >> "$tmp"
-    done
-    grep -Eioa "$CLOUD_KEY_RE" "$file" 2>/dev/null | while IFS= read -r m; do
-      [ -n "$m" ] && printf 'config_hint\tkey_value\t%s\t%s\n' "$m" "$label" >> "$tmp"
-    done
+    _cloud_emit() { # <kind> <subkind> <ere>   (NOT "_emit": reconlib uses that name for log())
+      grep -nEioa -- "$3" "$file" 2>/dev/null | awk -v k="$1" -v s="$2" -v lab="$label" -v tl="$tlabel" '
+        { ln = $0; sub(/:.*/, "", ln); m = substr($0, length(ln) + 2)
+          if (m == "" || (m in seen)) next; seen[m] = 1
+          printf "%s\t%s\t%s\t%s\t%s\t%s\n", k, s, m, lab, ln, ((tl != "" && index(tolower(m), tl)) ? "yes" : "no") }' >> "$tmp"
+    }
+    _cloud_emit storage provider_url "[a-z0-9_.-]*${CLOUD_STOR_RE}"
+    _cloud_emit paas_cdn host "$CLOUD_PAAS_RE"
+    _cloud_emit config_hint key_value "$CLOUD_KEY_RE"
   }
 
   [ -s "$ALL_RAW" ] && _scan_cloud_file "$ALL_RAW" "urls/all_raw.txt"
@@ -997,6 +1044,9 @@ run_gf_patterns() {
     n=$(count_lines "$out")
     total=$((total + n))
     log "gf $pat: $n URL(s) -> $out"
+    if [ "$(count_lines "$src")" -ge 20 ] && [ $((n * 100 / $(count_lines "$src"))) -ge 90 ]; then
+      warn "gf $pat matched >=90% of all URLs: ~/.gf/$pat.json almost certainly contains an over-broad/empty regex (output is not triage). Diagnose: jq -r '.patterns[]?,.pattern?' ~/.gf/$pat.json | while IFS= read -r p; do printf '%s %s\n' \"\$(grep -ciE -- \"\$p\" $src)\" \"\$p\"; done | sort -rn | head"
+    fi
   done
   log "gf: $total categorized URL(s) across ${#GF_PATTERNS[@]} pattern(s)"
 }

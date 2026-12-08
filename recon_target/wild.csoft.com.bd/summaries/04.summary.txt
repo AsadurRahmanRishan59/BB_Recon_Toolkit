@@ -8,4 +8,16 @@ Other URLs:       387
 Config-type URLs: 10 (subset of other)
 Static noise:     274 (kept out of scoped)
 Verified:         skipped (--verify not passed)
+HS candidates:    19
+Dead/selected:    17
+Snapshots:        30
+Inventoried:      19 URL(s), 154 captures, 43 unique snapshots
+gf idor:          2
+gf lfi:           1
+gf rce:           4
+gf redirect:      2
+gf sqli:          2
+gf ssrf:          2
+gf ssti:          2
+gf xss:           4
 Target root:      /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd

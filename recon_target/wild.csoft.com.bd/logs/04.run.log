@@ -558,3 +558,287 @@ curl: (6) Could not resolve host: a.csoft.com.bd
 curl: (6) Could not resolve host: app.csoft.com.bd
 curl: (6) Could not resolve host: autodiscover.csoft.com.bd
 curl: (6) Could not resolve host: b.csoft.com.bd
+
+===== 04-archive-url-recon.sh 2.1.0 run started 2026-12-09 02:04:56 =====
+[02:04:56] loaded header config: /home/rishan/.config/recon/headers.conf
+[02:04:56] custom headers: none
+[02:04:56] Target: csoft.com.bd | Scope mode: regex | Verify: on | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd
+[02:04:56] [=] resuming: collect (output exists)
+[02:04:56] # ---- Phase 1: Collect (third-party archives only; no traffic to csoft.com.bd) ----
+[02:04:56] [=] resuming: collect (output exists)
+[02:04:56] # ---- Phase 2: Scope filter ----
+[02:04:56] [=] resuming: scope (output exists)
+[02:04:56] # ---- Phase 3: Split JS vs other URLs ----
+[02:04:56] [=] resuming: split (output exists)
+[02:04:56] # ---- Phase 4: Verify (THIS PHASE SENDS REQUESTS TO csoft.com.bd) ----
+[02:04:58] [!] no research header set (-H1/-HBB/-H) -- many programs require one on every request. Continuing anyway.
+[02:04:59] CMD: [httpx verify] httpx -l /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_scoped.txt -rl 5 -threads 10
+[02:07:26] verify (httpx): 168 URLs returned a recorded status (of 445 probed)
+[02:07:26] [=] skipped: archive_filter (pass --fetch-archive or --inventory)
+[02:07:26] [=] skipped: archive_dead (pass --fetch-archive)
+[02:07:26] [=] skipped: archive_inventory (pass --inventory)
+[02:07:26] [=] skipped: archive_fetch (pass --fetch-archive)
+[02:07:26] [=] skipped: archive_cloud (pass --fetch-archive or --cloud-archive)
+[02:07:26] # ---- Phase 9: Summary ----
+[02:07:26] Target:           csoft.com.bd
+[02:07:26] Scope mode:       regex
+[02:07:26] Raw URLs:         848
+[02:07:26] Scoped URLs:      445
+[02:07:26] Discarded:        0
+[02:07:26] JS URLs:          58
+[02:07:26] Other URLs:       387
+[02:07:26] Config-type URLs: 10 (subset of other)
+[02:07:26] Static noise:     274 (kept out of scoped)
+[02:07:26] Verified alive:   168
+[02:07:26] Target root:      /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd
+
+===== 04-archive-url-recon.sh 2.1.0 run started 2026-12-09 02:18:33 =====
+[02:18:33] loaded header config: /home/rishan/.config/recon/headers.conf
+[02:18:33] custom headers: none
+[02:18:33] Target: csoft.com.bd | Scope mode: regex | Verify: off | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd
+[02:18:33] # ---- Phase 5: Archive filter (high-signal JS/maps/configs/backups) ----
+[02:18:34] archive_filter: 19 high-signal candidate(s)
+[02:18:34] # ---- Phase 9: Summary ----
+[02:18:34] Target:           csoft.com.bd
+[02:18:34] Scope mode:       regex
+[02:18:34] Raw URLs:         848
+[02:18:34] Scoped URLs:      445
+[02:18:34] Discarded:        0
+[02:18:34] JS URLs:          58
+[02:18:34] Other URLs:       387
+[02:18:34] Config-type URLs: 10 (subset of other)
+[02:18:34] Static noise:     274 (kept out of scoped)
+[02:18:34] Verified:         skipped (--verify not passed)
+[02:18:34] HS candidates:    19
+[02:18:34] Dead/selected:    0
+[02:18:34] Snapshots:        0
+[02:18:34] Target root:      /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd
+
+===== 04-archive-url-recon.sh 2.1.0 run started 2026-12-09 02:45:49 =====
+[02:45:49] loaded header config: /home/rishan/.config/recon/headers.conf
+[02:45:49] custom headers: none
+[02:45:49] Target: csoft.com.bd | Scope mode: regex | Verify: off | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd
+[02:45:49] [=] resuming: collect (output exists)
+[02:45:49] # ---- Phase 1: Collect (third-party archives only; no traffic to csoft.com.bd) ----
+[02:45:49] [=] resuming: collect (output exists)
+[02:45:49] # ---- Phase 2: Scope filter ----
+[02:45:49] [=] resuming: scope (output exists)
+[02:45:49] # ---- Phase 3: Split JS vs other URLs ----
+[02:45:49] [=] resuming: split (output exists)
+[02:45:49] [=] skipped: verify (pass --verify; this is the only phase that sends requests to csoft.com.bd)
+[02:45:49] # ---- Phase 5: Archive filter (high-signal JS/maps/configs/backups) ----
+[02:45:49] [=] resuming: archive_filter (output exists)
+[02:45:49] # ---- Phase 6: Archive dead-on-target check ----
+[02:45:49] archive_dead: 17 dead/unverified candidate(s) (derived from archive_verified.txt)
+[02:45:49] [=] skipped: archive_inventory (pass --inventory)
+[02:45:49] # ---- Phase 7: Archive fetch (Wayback CDX + raw snapshots; third-party only) ----
+[02:45:49] archive_fetch: snapshot-mode=both versions=2 wb-rate=0.5
+[02:45:49] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fcsoft.com.bd%2Ftest.php\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:45:53] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20171021145308id_/http://csoft.com.bd/test.php -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].php
+[02:46:04] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fcsoft.com.bd%2Ftest.php\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:46:08] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20220108195350id_/http://csoft.com.bd/test.php -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].php
+[02:46:16] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fcsoft.com.bd%3A80%2Findex.php%2Fproducts%2Ftest.php\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:46:20] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20180331234152id_/http://csoft.com.bd:80/index.php/products/test.php -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].php
+[02:46:29] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20180501162000id_/http://csoft.com.bd:80/index.php/products/test.php -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].php
+[02:46:40] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fcsoft.com.bd%3A80%2Findex.php%2Fproducts%2Ftest.php\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:46:44] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20190917011331id_/http://csoft.com.bd:80/index.php/products/test.php -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].php
+[02:46:52] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20180904084110id_/http://csoft.com.bd:80/index.php/products/test.php -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].php
+[02:47:01] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fcsoft.com.bd%3A80%2Ftest.php\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:47:05] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20171021145308id_/http://csoft.com.bd:80/test.php -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].php
+[02:47:14] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fcsoft.com.bd%3A80%2Ftest.php\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:47:18] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20220108195350id_/http://csoft.com.bd:80/test.php -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].php
+[02:47:26] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Ftest.csoft.com.bd\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:47:30] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20231101093319id_/http://test.csoft.com.bd -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].bd
+[02:47:43] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20240502112726id_/http://test.csoft.com.bd -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].bd
+[02:47:56] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Ftest.csoft.com.bd\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:48:00] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20240901112425id_/http://test.csoft.com.bd -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].bd
+[02:48:13] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20240901112017id_/http://test.csoft.com.bd -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].bd
+[02:48:27] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fweb.csoft.com.bd%2Fwp-includes%2Fwlwmanifest.xml\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:48:31] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20160609175425id_/http://web.csoft.com.bd/wp-includes/wlwmanifest.xml -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].xml
+[02:48:39] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fweb.csoft.com.bd%2Fwp-includes%2Fwlwmanifest.xml\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:48:43] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fwww.csoft.com.bd%3A80%2Ftest.php\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:48:47] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20171021145308id_/http://www.csoft.com.bd:80/test.php -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].php
+[02:48:55] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fwww.csoft.com.bd%3A80%2Ftest.php\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:48:59] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20220108195350id_/http://www.csoft.com.bd:80/test.php -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].php
+[02:49:07] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fwww.test.csoft.com.bd\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:49:13] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20231101093319id_/http://www.test.csoft.com.bd -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].bd
+[02:49:29] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20240502112726id_/http://www.test.csoft.com.bd -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].bd
+[02:49:41] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fwww.test.csoft.com.bd\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:49:44] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20240901112425id_/http://www.test.csoft.com.bd -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].bd
+[02:49:57] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20240901112017id_/http://www.test.csoft.com.bd -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].bd
+[02:50:12] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fcsoft.com.bd%2Fatom.xml\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:50:15] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fcsoft.com.bd%2Fatom.xml\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:50:19] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fcsoft.com.bd%2Findex.xml\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:50:23] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fcsoft.com.bd%2Findex.xml\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:50:26] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fcsoft.com.bd%2Ftest.php\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:50:30] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20171021145308id_/https://csoft.com.bd/test.php -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].php
+[02:50:43] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fcsoft.com.bd%2Ftest.php\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:50:46] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20220108195350id_/https://csoft.com.bd/test.php -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].php
+[02:50:55] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Ftest.csoft.com.bd\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:50:59] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20231101093319id_/https://test.csoft.com.bd -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].bd
+[02:51:13] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20240502112726id_/https://test.csoft.com.bd -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].bd
+[02:51:28] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Ftest.csoft.com.bd\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:51:32] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20240901112425id_/https://test.csoft.com.bd -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].bd
+[02:51:46] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20240901112017id_/https://test.csoft.com.bd -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].bd
+[02:52:00] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2F.well-known%2Fai-plugin.json\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:52:04] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20240613024215id_/https://www.csoft.com.bd/.well-known/ai-plugin.json -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].json
+[02:52:13] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2F.well-known%2Fai-plugin.json\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:52:17] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2F.well-known%2Fassetlinks.json\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:52:21] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2F.well-known%2Fassetlinks.json\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:52:25] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2F.well-known%2Fgpc.json\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:52:28] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2F.well-known%2Fgpc.json\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:52:32] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2Ffeed.xml\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:52:37] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2Ffeed.xml\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:52:41] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2Ffeeds%2Fall.atom.xml\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:52:45] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2Ffeeds%2Fall.atom.xml\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:52:49] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.test.csoft.com.bd\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+curl: (7) Failed to connect to web.archive.org port 443 after 602 ms: Could not connect to server
+[02:52:50] [!] fetch retry 1/4 in 10s (curl exit 7, http 000): https://web.archive.org/cdx/search/cdx?url=https%3A%2F%2Fwww.test.csoft.com.bd&output=json&fl=timestamp,digest&filter=statuscode:200&limit=40
+[02:53:00] CMD: [fetch_url] (try 2/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.test.csoft.com.bd\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:53:04] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20231101093319id_/https://www.test.csoft.com.bd -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].bd
+[02:53:18] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20240502112726id_/https://www.test.csoft.com.bd -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].bd
+[02:53:32] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.test.csoft.com.bd\&output=json\&fl=timestamp\,digest\&filter=statuscode:200\&sort=reverse\&limit=40 -o /tmp/tmp.ZF9u3Iz65y
+[02:53:36] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20240901112425id_/https://www.test.csoft.com.bd -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].bd
+[02:53:48] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 30 https://web.archive.org/web/20240901112017id_/https://www.test.csoft.com.bd -o /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/\[REDACTED\].bd
+[02:54:02] archive_fetch: 30 snapshot(s) saved in /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files (empty dropped: 0, failed: 0)
+[02:54:02] # ---- Phase 8: Archive cloud-hosting extraction (zero network) ----
+[02:54:03] archive_cloud: 0 unique cloud reference(s) -> /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_files/cloud_refs.tsv
+[02:54:03] # ---- Phase 9: Summary ----
+[02:54:03] Target:           csoft.com.bd
+[02:54:03] Scope mode:       regex
+[02:54:03] Raw URLs:         848
+[02:54:03] Scoped URLs:      445
+[02:54:03] Discarded:        0
+[02:54:03] JS URLs:          58
+[02:54:03] Other URLs:       387
+[02:54:03] Config-type URLs: 10 (subset of other)
+[02:54:04] Static noise:     274 (kept out of scoped)
+[02:54:04] Verified:         skipped (--verify not passed)
+[02:54:04] HS candidates:    19
+[02:54:04] Dead/selected:    17
+[02:54:04] Snapshots:        30
+[02:54:04] Cloud refs:       0
+[02:54:04] Target root:      /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd
+
+===== 04-archive-url-recon.sh 2.1.0 run started 2026-12-09 02:56:56 =====
+[02:56:56] loaded header config: /home/rishan/.config/recon/headers.conf
+[02:56:56] custom headers: none
+[02:56:56] Target: csoft.com.bd | Scope mode: regex | Verify: off | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd
+[02:56:56] # ---- Phase 6b: Archive inventory (CDX metadata only; no snapshot download) ----
+[02:56:56] archive_inventory: 19 URL(s), 2 CDX request(s) each at 1 req/s (~0 min)
+[02:56:56] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fcsoft.com.bd%2Ftest.php\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=500 -o /tmp/tmp.tlg3Voi2t4
+[02:56:58] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fcsoft.com.bd%2Ftest.php\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.nn9SnPIfjC
+[02:57:01] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fcsoft.com.bd%3A80%2Findex.php%2Fproducts%2Ftest.php\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limi...\[truncated\] -o /tmp/tmp.UwE2ew4tck
+[02:57:04] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fcsoft.com.bd%3A80%2Findex.php%2Fproducts%2Ftest.php\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.T6v0WHEcUk
+[02:57:07] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fcsoft.com.bd%3A80%2Ftest.php\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=500 -o /tmp/tmp.vRKvjiJRZA
+[02:57:09] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fcsoft.com.bd%3A80%2Ftest.php\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.orUWufBAh7
+[02:57:12] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Ftest.csoft.com.bd\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=500 -o /tmp/tmp.EHc4NlZN0U
+[02:57:15] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Ftest.csoft.com.bd\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.RA0xjAfOhT
+[02:57:18] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fweb.csoft.com.bd%2Fwp-includes%2Fwlwmanifest.xml\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=5...\[truncated\] -o /tmp/tmp.h7tl1iZoKw
+[02:57:20] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fweb.csoft.com.bd%2Fwp-includes%2Fwlwmanifest.xml\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.M723yqGkS7
+[02:57:23] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fwww.csoft.com.bd%3A80%2Ftest.php\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=500 -o /tmp/tmp.QZm7TLb23V
+[02:57:26] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fwww.csoft.com.bd%3A80%2Ftest.php\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.J61pttNAGV
+[02:57:29] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fwww.test.csoft.com.bd\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=500 -o /tmp/tmp.11GbEaqGei
+[02:57:32] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=http%3A%2F%2Fwww.test.csoft.com.bd\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.Fihnzlg3yV
+[02:57:34] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fcsoft.com.bd%2Fatom.xml\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=500 -o /tmp/tmp.G45xu6tDw1
+[02:57:37] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fcsoft.com.bd%2Fatom.xml\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.JAhqxvEE93
+[02:57:40] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fcsoft.com.bd%2Findex.xml\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=500 -o /tmp/tmp.k2lGDBmJdL
+[02:57:43] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fcsoft.com.bd%2Findex.xml\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.PDSr1bRg1j
+[02:57:46] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fcsoft.com.bd%2Fsitemap.xml\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=500 -o /tmp/tmp.ktSHLIx6GV
+[02:57:48] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fcsoft.com.bd%2Fsitemap.xml\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.1hFkIeE8vG
+[02:57:51] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fcsoft.com.bd%2Ftest.php\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=500 -o /tmp/tmp.zMJYzbeNgo
+[02:57:54] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fcsoft.com.bd%2Ftest.php\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.TttCsGZCzp
+[02:57:57] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Ftest.csoft.com.bd\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=500 -o /tmp/tmp.0Vyq40E6oR
+curl: (7) Failed to connect to web.archive.org port 443 after 605 ms: Could not connect to server
+[02:57:57] [!] fetch retry 1/4 in 10s (curl exit 7, http 000): https://web.archive.org/cdx/search/cdx?url=https%3A%2F%2Ftest.csoft.com.bd&output=json&fl=timestamp,digest,statuscode,length&filter=statuscode:200&collapse=digest&limit=500
+[02:58:08] CMD: [fetch_url] (try 2/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Ftest.csoft.com.bd\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=500 -o /tmp/tmp.0Vyq40E6oR
+[02:58:11] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Ftest.csoft.com.bd\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.Q2Cw0qVE92
+[02:58:14] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2F.well-known%2Fai-plugin.json\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=5...\[truncated\] -o /tmp/tmp.9IIMoiAMnJ
+[02:58:17] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2F.well-known%2Fai-plugin.json\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.v08dm3kg66
+[02:58:20] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2F.well-known%2Fassetlinks.json\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=...\[truncated\] -o /tmp/tmp.yQvzjXhO9J
+[02:58:22] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2F.well-known%2Fassetlinks.json\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.SLsCmGl4De
+[02:58:26] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2F.well-known%2Fgpc.json\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=500 -o /tmp/tmp.glmrCYz3Xw
+[02:58:30] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2F.well-known%2Fgpc.json\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.QzMgSTRHFH
+[02:58:32] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2Ffeed.xml\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=500 -o /tmp/tmp.1Up8JuvTIU
+[02:58:35] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2Ffeed.xml\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.SZQ2Wzfe8s
+curl: (7) Failed to connect to web.archive.org port 443 after 597 ms: Could not connect to server
+[02:58:35] [!] fetch retry 1/4 in 10s (curl exit 7, http 000): https://web.archive.org/cdx/search/cdx?url=https%3A%2F%2Fwww.csoft.com.bd%2Ffeed.xml&fl=timestamp&filter=statuscode:200&limit=-500
+[02:58:46] CMD: [fetch_url] (try 2/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2Ffeed.xml\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.SZQ2Wzfe8s
+[02:58:49] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2Ffeeds%2Fall.atom.xml\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=500 -o /tmp/tmp.h5ehcb6ot8
+[02:58:51] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2Ffeeds%2Fall.atom.xml\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.LkgM0ilAxO
+[02:58:55] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2Fsitemap.xml\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=500 -o /tmp/tmp.emzzlHdw7g
+[02:58:59] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.csoft.com.bd%2Fsitemap.xml\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.UiD3TuQqPi
+[02:59:02] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.test.csoft.com.bd\&output=json\&fl=timestamp\,digest\,statuscode\,length\&filter=statuscode:200\&collapse=digest\&limit=500 -o /tmp/tmp.3OokP5pQsG
+[02:59:04] CMD: [fetch_url] (try 1/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.test.csoft.com.bd\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.jIlQB5zyXg
+curl: (7) Failed to connect to web.archive.org port 443 after 599 ms: Could not connect to server
+[02:59:05] [!] fetch retry 1/4 in 10s (curl exit 7, http 000): https://web.archive.org/cdx/search/cdx?url=https%3A%2F%2Fwww.test.csoft.com.bd&fl=timestamp&filter=statuscode:200&limit=-500
+[02:59:15] CMD: [fetch_url] (try 2/4) curl -sS -L --max-redirs 5 --proto-redir =https --compressed --max-time 60 https://web.archive.org/cdx/search/cdx\?url=https%3A%2F%2Fwww.test.csoft.com.bd\&fl=timestamp\&filter=statuscode:200\&limit=-500 -o /tmp/tmp.jIlQB5zyXg
+[02:59:18] archive_inventory: 19 URL(s) -> /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_inventory.tsv
+[02:59:18] archive_inventory: timeline -> /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/archive_snapshot_times.tsv
+[02:59:18] # ---- Phase 9: Summary ----
+[02:59:18] Target:           csoft.com.bd
+[02:59:18] Scope mode:       regex
+[02:59:18] Raw URLs:         848
+[02:59:18] Scoped URLs:      445
+[02:59:18] Discarded:        0
+[02:59:18] JS URLs:          58
+[02:59:18] Other URLs:       387
+[02:59:18] Config-type URLs: 10 (subset of other)
+[02:59:18] Static noise:     274 (kept out of scoped)
+[02:59:18] Verified:         skipped (--verify not passed)
+[02:59:18] HS candidates:    19
+[02:59:18] Dead/selected:    17
+[02:59:18] Snapshots:        30
+[02:59:18] Inventoried:      19 URL(s), 154 captures, 43 unique snapshots
+[02:59:18] Target root:      /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd
+
+===== 04-archive-url-recon.sh 2.1.0 run started 2026-12-09 03:10:53 =====
+[03:10:53] loaded header config: /home/rishan/.config/recon/headers.conf
+[03:10:53] custom headers: none
+[03:10:53] Target: csoft.com.bd | Scope mode: regex | Verify: off | root: /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd
+[03:10:53] [=] resuming: collect (output exists)
+[03:10:53] # ---- Phase 1: Collect (third-party archives only; no traffic to csoft.com.bd) ----
+[03:10:53] [=] resuming: collect (output exists)
+[03:10:53] # ---- Phase 2: Scope filter ----
+[03:10:53] [=] resuming: scope (output exists)
+[03:10:53] # ---- Phase 3: Split JS vs other URLs ----
+[03:10:53] [=] resuming: split (output exists)
+[03:10:53] gf ssrf: 2 URL(s) -> /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/gf/ssrf.txt
+[03:10:53] gf redirect: 2 URL(s) -> /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/gf/redirect.txt
+[03:10:53] gf xss: 4 URL(s) -> /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/gf/xss.txt
+[03:10:53] gf sqli: 2 URL(s) -> /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/gf/sqli.txt
+[03:10:53] gf idor: 2 URL(s) -> /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/gf/idor.txt
+[03:10:53] gf lfi: 1 URL(s) -> /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/gf/lfi.txt
+[03:10:53] gf rce: 4 URL(s) -> /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/gf/rce.txt
+[03:10:53] gf ssti: 2 URL(s) -> /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd/urls/gf/ssti.txt
+[03:10:53] gf: 19 categorized URL(s) across 8 pattern(s)
+[03:10:53] [=] skipped: verify (pass --verify; this is the only phase that sends requests to csoft.com.bd)
+[03:10:53] [=] skipped: archive_filter (pass --fetch-archive or --inventory)
+[03:10:53] [=] skipped: archive_dead (pass --fetch-archive)
+[03:10:53] [=] skipped: archive_inventory (pass --inventory)
+[03:10:53] [=] skipped: archive_fetch (pass --fetch-archive)
+[03:10:53] [=] skipped: archive_cloud (pass --fetch-archive or --cloud-archive)
+[03:10:53] # ---- Phase 9: Summary ----
+[03:10:53] Target:           csoft.com.bd
+[03:10:53] Scope mode:       regex
+[03:10:53] Raw URLs:         848
+[03:10:53] Scoped URLs:      445
+[03:10:53] Discarded:        0
+[03:10:53] JS URLs:          58
+[03:10:53] Other URLs:       387
+[03:10:53] Config-type URLs: 10 (subset of other)
+[03:10:53] Static noise:     274 (kept out of scoped)
+[03:10:53] Verified:         skipped (--verify not passed)
+[03:10:53] HS candidates:    19
+[03:10:53] Dead/selected:    17
+[03:10:53] Snapshots:        30
+[03:10:53] Inventoried:      19 URL(s), 154 captures, 43 unique snapshots
+[03:10:53] gf idor:          2
+[03:10:53] gf lfi:           1
+[03:10:53] gf rce:           4
+[03:10:53] gf redirect:      2
+[03:10:53] gf sqli:          2
+[03:10:53] gf ssrf:          2
+[03:10:53] gf ssti:          2
+[03:10:53] gf xss:           4
+[03:10:53] Target root:      /run/media/rishan/D0/BUG-BOUNTY/EMON/recon_target/wild.csoft.com.bd
