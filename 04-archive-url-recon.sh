@@ -45,6 +45,11 @@ GAU_FC=""                   # [C11] e.g. 404 (opt-in; see usage)
 GF_ENABLE=0                 # [C16]
 GF_CUSTOM=0
 declare -a GF_PATTERNS=(ssrf redirect xss sqli idor lfi rce ssti)
+COLLAPSE_LOCALES=0          # [B3] 0 = off; N>0 = keep <=N per locale-collapsed group
+FETCH_FROM=""               # [B4] override archive_fetch input file
+URO_VULN=0                  # [DEDUP] opt-in: uro's vulnerable-param filter (lossy; see usage)
+declare -A ARCHIVE_STATUS=()   # [B1] status histogram filled by archive_dead
+ARCHIVE_MISMATCH_N=0
 OUT_DIR=""
 EXACT_SCOPE_FILE=""
 TARGET=""
@@ -100,6 +105,20 @@ Options:
   --cloud-archive       run archive_cloud only (zero network: scans all_raw.txt
                         and any downloaded files in urls/archive_files/)
   --include-live        in archive_dead, keep live candidates for Wayback diffing
+  --collapse-locales <N>  keep at most N candidates per locale-collapsed group
+                        (URLs differing only by a leading /ad-en/, /ae-ar/, /us/ segment,
+                        same host); 0 = off (default), 2 = recommended on multi-locale sites
+  --fetch-from <file>   use this file as archive_fetch input instead of
+                        archive_dead_candidates.txt (one URL per line, or code<TAB>url).
+                        Lines are scope-filtered; archive_dead is skipped (no target traffic).
+                        Enables archive_fetch by itself (no --fetch-archive needed).
+  --uro-vuln            opt in to uro's vulnerable-parameter filter during dedup. LOSSY: it
+                        drops URLs without such parameters. Default dedup never does that.
+  Dedup tool precedence in the scope phase (install one): xcull > urldedupe > uro
+    urldedupe: go install github.com/ameenmaali/urldedupe@latest
+    uro:       pipx install uro
+    A tool's output is used only if non-empty and not larger than its input; otherwise the
+    next tool is tried, and with none usable the full list is kept (nothing is dropped silently).
   --wb-rate <N>         Wayback Machine requests/sec, decimals ok (default 0.5)
   --wb-retries <N>      retries per Wayback request on reset/429/5xx (default 4)
   --wb-backoff <S>      first retry wait in seconds, doubles each try (default 10)
@@ -157,6 +176,9 @@ parse_args() {
       --fetch-archive) FETCH_ARCHIVE=1; shift ;;
       --cloud-archive) CLOUD_ARCHIVE=1; shift ;;
       --include-live) INCLUDE_LIVE=1; shift ;;
+      --collapse-locales) [ $# -ge 2 ] || { echo "--collapse-locales requires a number" >&2; exit 2; }; COLLAPSE_LOCALES="$2"; shift 2 ;;
+      --fetch-from) [ $# -ge 2 ] || { echo "--fetch-from requires a file" >&2; exit 2; }; FETCH_FROM="$2"; shift 2 ;;
+      --uro-vuln) URO_VULN=1; shift ;;
       --snapshot-mode) [ $# -ge 2 ] || { echo "--snapshot-mode requires latest|oldest|both" >&2; exit 2; }; SNAPSHOT_MODE="$2"; shift 2 ;;
       --inventory) INVENTORY=1; shift ;;
       --inventory-rate) [ $# -ge 2 ] || { echo "--inventory-rate requires a number" >&2; exit 2; }; INVENTORY_RATE="$2"; shift 2 ;;
@@ -209,6 +231,7 @@ parse_args() {
   case "$SNAPSHOT_MODE" in latest|oldest|both) ;; *) echo "--snapshot-mode must be latest, oldest or both" >&2; exit 2 ;; esac
   case "$MAX_CAPTURES_PER_URL" in ''|*[!0-9]*|0) echo "--max-captures-per-url must be a positive integer" >&2; exit 2 ;; esac
   case "$MAX_URLS" in ''|*[!0-9]*) echo "--max-urls must be a non-negative integer" >&2; exit 2 ;; esac
+  case "$COLLAPSE_LOCALES" in ''|*[!0-9]*) echo "--collapse-locales must be a non-negative integer" >&2; exit 2 ;; esac
   case "$GAU_FC" in *[!0-9,]*) echo "--gau-fc takes comma-separated status codes" >&2; exit 2 ;; esac
   [ -n "$INVENTORY_RATE" ] || INVENTORY_RATE="$WB_RATE"
   printf '%s' "$INVENTORY_RATE" | grep -Eq '^([0-9]+([.][0-9]*)?|[.][0-9]+)$' && awk -v r="$INVENTORY_RATE" 'BEGIN{exit !(r>0)}' \
@@ -304,7 +327,7 @@ preflight() {
       need_tools core curl || blocked=1
     fi
   fi
-  if selected archive_fetch && { [ "$FETCH_ARCHIVE" -eq 1 ] || [ "$ONLY" = "archive_fetch" ]; }; then
+  if selected archive_fetch && { [ "$FETCH_ARCHIVE" -eq 1 ] || [ -n "$FETCH_FROM" ] || [ "$ONLY" = "archive_fetch" ]; }; then
     if ! resume_ok archive_fetch "$MANIFEST"; then
       need_tools core curl jq || blocked=1
     fi
@@ -440,6 +463,43 @@ _scope_filter_fast() { # stdin URLs -> stdout in-scope URLs
   rm -f "$all" "$hosts" "$ok"
 }
 
+# [DEDUP] helpers. Every tool is treated as a plain stdin->stdout filter. xcull is accepted as an
+# optional first choice, but its CLI is NOT verified: its output must pass the same sanity gate as the others.
+_dedup_chain() { local t out=""; for t in xcull urldedupe uro; do have "$t" && out="$out $t"; done; printf '%s' "${out# }"; }
+
+_uro_vuln_args() { # prints uro's vuln-filter args if THIS uro advertises them (capture first: no pipe, no SIGPIPE)
+  local h; h=$(uro -h 2>&1 || true)
+  case "$h" in
+    *--vuln*) printf '%s' '--vuln' ;;
+    *"-f vuln"*|*"vuln"*) printf '%s' '-f vuln' ;;
+  esac
+}
+
+# <rest_in> <out>: sets DEDUP_USED; rc 0 = out written by an accepted tool, 1 = none accepted
+_dedup_urls() {
+  local in="$1" out="$2" t n_in n_out extra
+  n_in=$(count_lines "$in")
+  if [ "$n_in" -eq 0 ]; then : > "$out"; DEDUP_USED="(nothing to dedupe)"; return 0; fi
+  for t in $(_dedup_chain); do
+    case "$t" in
+      xcull)     xcull < "$in" > "$out" 2>>"$LOG_FILE" ;;
+      urldedupe) urldedupe < "$in" > "$out" 2>>"$LOG_FILE" ;;
+      uro)
+        extra=""
+        if [ "$URO_VULN" -eq 1 ]; then
+          extra=$(_uro_vuln_args)
+          [ -n "$extra" ] || warn "--uro-vuln: this uro does not advertise a vuln filter; using plain uro"
+        fi
+        # shellcheck disable=SC2086
+        uro $extra < "$in" > "$out" 2>>"$LOG_FILE" ;;
+    esac
+    n_out=$(count_lines "$out")
+    if [ "$n_out" -gt 0 ] && [ "$n_out" -le "$n_in" ]; then DEDUP_USED="$t"; return 0; fi
+    warn "dedup: $t gave unusable output ($n_out lines from $n_in); trying the next tool"
+  done
+  return 1
+}
+
 # [C7/C13] split a URL list into "keep verbatim" (JS + high-signal) and "rest".
 _hs_split() { # <in> <keep_out> <rest_out>
   : > "$2"; : > "$3"
@@ -485,17 +545,25 @@ phase_scope() {
   n_noise=$(count_lines "$NOISE_URLS")
   log "noise filter: moved $n_noise static-asset URL(s) to $NOISE_URLS"
 
-  # [C7] semantic de-duplication of the non-high-signal remainder
-  if have uro; then
+  # [DEDUP] precedence chain xcull > urldedupe > uro on the non-high-signal remainder
+  local dd_chain; dd_chain=$(_dedup_chain)
+  if [ -n "$dd_chain" ]; then
     cp "$SCOPED" "$URL_DIR/archive_scoped_full.txt"
     local keep rest; keep=$(mktemp); rest=$(mktemp)
     _hs_split "$URL_DIR/archive_scoped_full.txt" "$keep" "$rest"
-    { cat "$keep"; uro < "$rest"; } | usort > "$SCOPED.u"
-    if [ -s "$SCOPED.u" ]; then mv "$SCOPED.u" "$SCOPED"; else rm -f "$SCOPED.u"; warn "uro produced no output; kept the full list"; fi
-    rm -f "$keep" "$rest"
-    log "uro: $(count_lines "$URL_DIR/archive_scoped_full.txt") -> $(count_lines "$SCOPED") URLs (backup: archive_scoped_full.txt)"
+    DEDUP_USED=""
+    if _dedup_urls "$rest" "$rest.d"; then
+      { cat "$keep"; cat "$rest.d"; } | usort > "$SCOPED.u"
+      if [ -s "$SCOPED.u" ]; then mv "$SCOPED.u" "$SCOPED"; else rm -f "$SCOPED.u"; warn "dedup produced no output; kept the full list"; fi
+      log "dedup (${DEDUP_USED:-none}): $(count_lines "$URL_DIR/archive_scoped_full.txt") -> $(count_lines "$SCOPED") URLs (backup: archive_scoped_full.txt)"
+    else
+      warn "no dedup tool produced usable output ($dd_chain); keeping the full list"
+    fi
+    rm -f "$keep" "$rest" "$rest.d"
   else
-    warn "uro not installed; skipping de-duplication (pipx install uro)"
+    warn "no dedup tool installed (xcull, urldedupe or uro); keeping the full list"
+    warn "  urldedupe: go install github.com/ameenmaali/urldedupe@latest   |   uro: pipx install uro"
+    rm -f "$URL_DIR/archive_scoped_full.txt"      # no stale backup from an earlier run that had a tool
   fi
 
   # [C13] optional cap on the scoped list (all_raw.txt is never truncated)
@@ -586,13 +654,19 @@ phase_verify() {
     local -a HA=()
     [ "$NO_HEADERS" -eq 0 ] && HA=(${FETCH_H[@]+"${FETCH_H[@]}"})
     local jl; jl=$(mktemp)
+    # [B5] title + body hash, only if THIS httpx advertises the flags (capture first: no pipe, no SIGPIPE)
+    local hxhelp; hxhelp=$("$hx" -h 2>&1 || true)
+    local -a HX_EXTRA=()
+    case "$hxhelp" in *-title*) HX_EXTRA+=(-title) ;; esac
+    case "$hxhelp" in *"-hash "*) HX_EXTRA+=(-hash sha256) ;; esac
     # no -follow-redirects on purpose: a redirect could leave scope, and the status we want is the URL's own
     cmdlog "[httpx verify] $(cmd_str "$hx" -l "$SCOPED" -rl "$RATE" -threads 10 ${HA[@]+"${HA[@]}"})"
     "$hx" -l "$SCOPED" -rl "$RATE" -threads 10 -timeout 10 -retries 0 -json -silent \
           -mc 200,201,202,203,204,205,206,300,301,302,303,304,307,308,401,403,405 \
-          -o "$jl" ${HA[@]+"${HA[@]}"} </dev/null 2>>"$LOG_FILE"
+          ${HX_EXTRA[@]+"${HX_EXTRA[@]}"} -o "$jl" ${HA[@]+"${HA[@]}"} </dev/null 2>>"$LOG_FILE"
     # whitelist the same statuses the curl loop records (defence in depth: a 404 row must never count as "alive")
-    jq -r '[.status_code, (.input // .url), .content_length, .content_type] | @tsv' "$jl" 2>/dev/null \
+    # 6 columns: status, input, length, type, title, body_sha256 ("-" when absent; "?" makes jq tolerate a non-object .hash)
+    jq -r '[.status_code, (.input // .url), .content_length, .content_type, ((.title // "") | if . == "" then "-" else . end), (.hash.body_sha256? // .body_sha256? // .hash.sha256? // "-")] | @tsv' "$jl" 2>/dev/null \
       | awk -F'\t' '$1 ~ /^(2|3)[0-9][0-9]$/ || $1 == 401 || $1 == 403 || $1 == 405' > "$VERIFIED.part"
     rm -f "$jl"
     mv -f "$VERIFIED.part" "$VERIFIED"
@@ -618,7 +692,7 @@ phase_verify() {
     code=$(curl -sS -o "$out" -w '%{http_code}' --max-time 10 "${H[@]}" "$url" </dev/null 2>>"$LOG_FILE" || echo "000")
     rate_sleep "$RATE"
     case "$code" in
-      2??|3??|401|403|405) printf '%s\t%s\n' "$code" "$url" >> "$VERIFIED.part"; ok=$((ok + 1)) ;;
+      2??|3??|401|403|405) printf '%s\t%s\t-\t-\t-\t-\n' "$code" "$url" >> "$VERIFIED.part"; ok=$((ok + 1)) ;;
     esac
     rm -f "$out"
   done < "$SCOPED"
@@ -671,6 +745,26 @@ phase_archive_filter() {
   usort < "$tmp" > "$CANDIDATES"
   rm -f "$tmp"
 
+  # [B3] collapse locale variants (/ad-en/x, /ae-ar/x, /ae/x -> one base path per host)
+  if [ "$COLLAPSE_LOCALES" -gt 0 ] && [ -s "$CANDIDATES" ]; then
+    local collapsed="$CANDIDATES.collapsed" orig_n new_n
+    awk -v n="$COLLAPSE_LOCALES" '
+      { url=$0; rest=url; sub(/^[A-Za-z][A-Za-z0-9+.-]*:\/\//, "", rest)
+        host=rest; sub(/[\/?#].*$/, "", host); path=substr(rest, length(host) + 1)
+        seg=path; sub(/^\/+/, "", seg); sub(/[\/?#].*$/, "", seg); seg=tolower(seg)
+        key=tolower(host) SUBSEP path
+        # [a-z][a-z] instead of {2}: interval expressions are missing from older mawk
+        if (seg ~ /^[a-z][a-z](-[a-z][a-z])?$/) { base=path; sub(/^\/[^\/?#]+/, "", base); key=tolower(host) SUBSEP base }
+        if (cnt[key] < n) { print url; cnt[key]++ } }' "$CANDIDATES" > "$collapsed"
+    orig_n=$(count_lines "$CANDIDATES"); new_n=$(count_lines "$collapsed")
+    if [ "$new_n" -lt "$orig_n" ]; then
+      mv "$collapsed" "$CANDIDATES"
+      warn "collapsed locale variants: $orig_n -> $new_n candidates (kept <=$COLLAPSE_LOCALES per host+base path)"
+    else
+      rm -f "$collapsed"
+    fi
+  fi
+
   log "archive_filter: $(count_lines "$CANDIDATES") high-signal candidate(s)"
   mark_done archive_filter
 }
@@ -678,6 +772,53 @@ phase_archive_filter() {
 # ---------------------------------------------------------------------
 # Phase 6: archive_dead (probe candidates or reuse archive_verified.txt)
 # ---------------------------------------------------------------------
+# [B2] extension/content-type mismatch. Only meaningful for 2xx: every dead URL answers with an HTML 404 page.
+# prints the expected kind and returns 0 when the URL looks like an SPA/HTML fallback for a non-HTML resource.
+_ct_mismatch() { # <url> <code> <content-type>
+  local url="$1" code="$2" ct="${3,,}" p expected=""
+  case "$code" in 2??) ;; *) return 1 ;; esac
+  p="${url%%[?#]*}"; p="${p,,}"
+  case "$p" in
+    *.json)     expected="json" ;;
+    *.js|*.mjs) expected="javascript" ;;
+    *.xml)      expected="xml" ;;
+    *.env)      expected="text/plain" ;;
+    *) return 1 ;;
+  esac
+  { [ -n "$ct" ] && [ "$ct" != "-" ]; } || return 1
+  case "$ct" in
+    *html*) ;;
+    *json*)       [ "$expected" = "json" ] && return 1 ;;
+    *javascript*) [ "$expected" = "javascript" ] && return 1 ;;
+    *xml*)        [ "$expected" = "xml" ] && return 1 ;;
+    *) return 1 ;;
+  esac
+  printf '%s' "$expected"; return 0
+}
+
+# [B1] status histogram. Hints are phrased as what the numbers are CONSISTENT with, not as diagnoses.
+_dead_status_report() { # <dead_n> <total_n>
+  local dead_n="$1" total_n="$2" c n tot=0 hist=""
+  for c in "${!ARCHIVE_STATUS[@]}"; do tot=$((tot + ARCHIVE_STATUS[$c])); done
+  for c in $(printf '%s\n' "${!ARCHIVE_STATUS[@]}" | LC_ALL=C sort); do hist="$hist $c=${ARCHIVE_STATUS[$c]}"; done
+  if [ "$dead_n" -gt 0 ]; then
+    log "archive_dead: $dead_n candidate(s) selected for Wayback fetch (status:${hist:- n/a})"
+    return 0
+  fi
+  [ "$INCLUDE_LIVE" -eq 0 ] && [ "$total_n" -gt 0 ] || return 0
+  warn "archive_dead: 0 dead candidates from $total_n candidate(s)"
+  if [ "$tot" -eq 0 ]; then warn "  (no per-URL status was recorded in this run)"; return 0; fi
+  warn "  status distribution:"
+  for c in $(printf '%s\n' "${!ARCHIVE_STATUS[@]}" | LC_ALL=C sort); do warn "    HTTP $c : ${ARCHIVE_STATUS[$c]}"; done
+  warn "  hints:"
+  local p200 p403
+  p200=$(( 100 * ${ARCHIVE_STATUS[200]:-0} / tot )); p403=$(( 100 * ${ARCHIVE_STATUS[403]:-0} / tot ))
+  [ "$p200" -ge 80 ] && warn "    ${p200}% answered 200: consistent with a catch-all SPA route, but also with files that really exist"
+  [ "$p403" -ge 50 ] && warn "    ${p403}% answered 403: consistent with a WAF/edge block (existence unknown)"
+  [ "$ARCHIVE_MISMATCH_N" -gt 0 ] && warn "    $ARCHIVE_MISMATCH_N URL(s) answered 2xx with an HTML content-type for a non-HTML extension (likely fallback pages)"
+  warn "    none of this looks removed from the target. --include-live fetches their snapshots anyway"
+}
+
 phase_archive_dead() {
   selected archive_dead || return 0
   if [ "$FETCH_ARCHIVE" -ne 1 ] && [ "$ONLY" != "archive_dead" ]; then
@@ -685,26 +826,36 @@ phase_archive_dead() {
     return 0
   fi
   log "# ---- Phase 6: Archive dead-on-target check ----"
+  if [ -n "$FETCH_FROM" ] && [ "$ONLY" != "archive_dead" ]; then
+    log "[=] skipped: archive_dead (--fetch-from supplies the archive_fetch input; no traffic to the target)"
+    return 0
+  fi
   if [ ! -s "$CANDIDATES" ]; then
     warn "skipping archive_dead: $CANDIDATES is empty or missing"
     : > "$DEAD_CANDIDATES"
     return 0
   fi
   if resume_ok archive_dead "$DEAD_CANDIDATES"; then return 0; fi
+  ARCHIVE_STATUS=(); ARCHIVE_MISMATCH_N=0
 
   # Fast path: reuse archive_verified.txt if verify COMPLETED (unless --include-live).
   # [E1] -s alone is not proof of completion (an interrupted verify leaves a partial file); require the marker.
   if [ -s "$VERIFIED" ] && [ -f "$(_marker verify)" ] && [ "$INCLUDE_LIVE" -eq 0 ]; then
     begin_phase archive_dead
     : > "$DEAD_CANDIDATES"
-    local url
+    local url vcode
     while IFS= read -r url; do
       [ -n "$url" ] || continue
-      if ! awk -F'\t' -v u="$url" '$2==u{found=1; exit} END{exit !found}' "$VERIFIED"; then
-        printf 'dead/unverified\t%s\n' "$url" >> "$DEAD_CANDIDATES"
+      vcode=$(awk -F'\t' -v u="$url" '$2==u { print $1; exit }' "$VERIFIED")
+      if [ -z "$vcode" ]; then
+        printf 'dead/unverified\t%s\t-\n' "$url" >> "$DEAD_CANDIDATES"      # [B2] placeholder keeps 3 columns
+        ARCHIVE_STATUS["unverified"]=$(( ${ARCHIVE_STATUS["unverified"]:-0} + 1 ))
+      else
+        ARCHIVE_STATUS["$vcode"]=$(( ${ARCHIVE_STATUS["$vcode"]:-0} + 1 ))
       fi
     done < "$CANDIDATES"
     log "archive_dead: $(count_lines "$DEAD_CANDIDATES") dead/unverified candidate(s) (derived from archive_verified.txt)"
+    _dead_status_report "$(count_lines "$DEAD_CANDIDATES")" "$(count_lines "$CANDIDATES")"
     mark_done archive_dead
     return 0
   fi
@@ -721,29 +872,42 @@ phase_archive_dead() {
   HEADERS_ALLOWED=1
 
   : > "$DEAD_CANDIDATES"
-  local url host code
+  local url host code ctype probe_out expected flag
   local -a H=()
   [ "$NO_HEADERS" -eq 0 ] && H=(${FETCH_H[@]+"${FETCH_H[@]}"})
   while IFS= read -r url; do
     [ -n "$url" ] || continue
     host=$(printf '%s' "$url" | url_to_host)
     host_in_scope "$host" || continue
-    code=$(curl -sS -I -o /dev/null -w '%{http_code}' --max-time 10 "${H[@]}" "$url" </dev/null 2>>"$LOG_FILE" || echo "000")
+    # [B2] ONE request yields status AND content-type. "|| true": curl still prints "000<TAB>" on a connect
+    # failure, so the old "|| echo 000" produced "000000", which never matched the 000 case.
+    probe_out=$(curl -sS -I -o /dev/null -w '%{http_code}\t%{content_type}' --max-time 10 ${H[@]+"${H[@]}"} "$url" </dev/null 2>>"$LOG_FILE" || true)
+    [ -n "$probe_out" ] || probe_out=$'000\t'
+    case "$probe_out" in *$'\t'*) ;; *) probe_out="${probe_out}"$'\t' ;; esac
     # [C14] WAFs often answer HEAD with 403 but serve GET; retry those with GET as well as 405
-    if [ "$code" = "405" ] || [ "$code" = "403" ]; then
-      code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "${H[@]}" "$url" </dev/null 2>>"$LOG_FILE" || echo "000")
+    if [ "${probe_out%%$'\t'*}" = "405" ] || [ "${probe_out%%$'\t'*}" = "403" ]; then
+      probe_out=$(curl -sS -o /dev/null -w '%{http_code}\t%{content_type}' --max-time 10 ${H[@]+"${H[@]}"} "$url" </dev/null 2>>"$LOG_FILE" || true)
+      [ -n "$probe_out" ] || probe_out=$'000\t'
+      case "$probe_out" in *$'\t'*) ;; *) probe_out="${probe_out}"$'\t' ;; esac
     fi
+    code="${probe_out%%$'\t'*}"; ctype="${probe_out#*$'\t'}"; [ -n "$ctype" ] || ctype="-"
     rate_sleep "$RATE"
+    ARCHIVE_STATUS["$code"]=$(( ${ARCHIVE_STATUS["$code"]:-0} + 1 ))     # [B1]
+    flag=""
+    if expected=$(_ct_mismatch "$url" "$code" "$ctype"); then
+      flag=$'\tMISMATCH'; ARCHIVE_MISMATCH_N=$((ARCHIVE_MISMATCH_N + 1))
+      warn "content-type mismatch: $url -> $ctype (expected $expected)"
+    fi
     if [ "$INCLUDE_LIVE" -eq 1 ]; then
-      printf '%s\t%s\n' "$code" "$url" >> "$DEAD_CANDIDATES"
+      printf '%s\t%s\t%s%s\n' "$code" "$url" "$ctype" "$flag" >> "$DEAD_CANDIDATES"
     else
       case "$code" in
-        404|410|000) printf '%s\t%s\n' "$code" "$url" >> "$DEAD_CANDIDATES" ;;
+        404|410|000) printf '%s\t%s\t%s%s\n' "$code" "$url" "$ctype" "$flag" >> "$DEAD_CANDIDATES" ;;
       esac
     fi
   done < "$CANDIDATES"
 
-  log "archive_dead: $(count_lines "$DEAD_CANDIDATES") candidate(s) selected for Wayback fetch"
+  _dead_status_report "$(count_lines "$DEAD_CANDIDATES")" "$(count_lines "$CANDIDATES")"
   mark_done archive_dead
 }
 
@@ -836,18 +1000,46 @@ phase_archive_inventory() {
 # ---------------------------------------------------------------------
 # Phase 7: archive_fetch (third-party Wayback CDX + raw id_ snapshots)
 # ---------------------------------------------------------------------
+# [B4] --fetch-from: accept "url" or "code<TAB>url[<TAB>...]" lines, drop comments/blanks/duplicates, and
+# scope-filter (archive_fetch only talks to the archive, but a stray out-of-scope URL would still pollute the manifest).
+_normalize_fetch_input() { # <in> <out>
+  local in="$1" out="$2" t u n_in n_out
+  t=$(mktemp); u=$(mktemp)
+  tr -d '\r' < "$in" | awk '
+    { sub(/^[ \t]+/, ""); sub(/[ \t]+$/, ""); if ($0 == "" || $0 ~ /^#/) next
+      n = split($0, a, "\t"); line = (n >= 2 && a[2] != "") ? a[1] "\t" a[2] : "custom\t" a[1]
+      if (!seen[line]++) print line }' > "$t"
+  cut -f2 "$t" | _scope_filter_fast | LC_ALL=C sort -u > "$u"
+  awk -F'\t' -v okf="$u" 'BEGIN { while ((getline l < okf) > 0) ok[l] = 1 } ($2 in ok)' "$t" > "$out"
+  n_in=$(count_lines "$t"); n_out=$(count_lines "$out")
+  [ "$n_out" -lt "$n_in" ] && warn "--fetch-from: dropped $((n_in - n_out)) out-of-scope line(s)"
+  rm -f "$t" "$u"
+}
+
 phase_archive_fetch() {
   selected archive_fetch || return 0
-  if [ "$FETCH_ARCHIVE" -ne 1 ] && [ "$ONLY" != "archive_fetch" ]; then
-    log "[=] skipped: archive_fetch (pass --fetch-archive)"
+  # --fetch-from is itself a request to fetch: it enables this phase (and only this one)
+  if [ "$FETCH_ARCHIVE" -ne 1 ] && [ -z "$FETCH_FROM" ] && [ "$ONLY" != "archive_fetch" ]; then
+    log "[=] skipped: archive_fetch (pass --fetch-archive or --fetch-from)"
     return 0
   fi
   log "# ---- Phase 7: Archive fetch (Wayback CDX + raw snapshots; third-party only) ----"
-  if [ ! -s "$DEAD_CANDIDATES" ]; then
-    warn "skipping archive_fetch: $DEAD_CANDIDATES is empty or missing"
+  local fetch_input="$DEAD_CANDIDATES"
+  if [ -n "$FETCH_FROM" ]; then
+    if [ ! -s "$FETCH_FROM" ]; then
+      warn "skipping archive_fetch: --fetch-from $FETCH_FROM is empty or missing"
+      return 0
+    fi
+    fetch_input="$URL_DIR/archive_fetch_input.tsv"
+    _normalize_fetch_input "$FETCH_FROM" "$fetch_input"
+    log "archive_fetch: using --fetch-from $FETCH_FROM ($(count_lines "$fetch_input") in-scope URL(s))"
+  fi
+  if [ ! -s "$fetch_input" ]; then
+    warn "skipping archive_fetch: $fetch_input is empty or missing"
     return 0
   fi
-  if resume_ok archive_fetch "$MANIFEST"; then return 0; fi
+  # a custom input must not be skipped because a DIFFERENT input finished earlier (per-URL .cdx_checked still dedupes)
+  if [ -z "$FETCH_FROM" ] && resume_ok archive_fetch "$MANIFEST"; then return 0; fi
   begin_phase archive_fetch
   mkdir -p "$ARCHIVE_FILES_DIR"
 
@@ -869,7 +1061,7 @@ phase_archive_fetch() {
   ckey="${SNAPSHOT_MODE}:${VERSIONS}"      # [C9] checkpoint key includes the mode
   log "archive_fetch: snapshot-mode=$SNAPSHOT_MODE versions=$VERSIONS wb-rate=$WB_RATE"
 
-  while IFS=$'\t' read -r live_code url; do
+  while IFS=$'\t' read -r live_code url _rest; do      # _rest absorbs the content-type / MISMATCH columns
     [ -n "$url" ] || continue
     if grep -qxF -- "${ckey}${TAB}${url}" "$CHECKED" 2>/dev/null; then continue; fi   # all CDX/snapshot work done
     h=$(hash12 "$url")
@@ -940,7 +1132,7 @@ phase_archive_fetch() {
       done <<< "$ts_list"
     done
     if [ "$url_failed" -eq 0 ]; then printf '%s\t%s\n' "$ckey" "$url" >> "$CHECKED"; fi
-  done < "$DEAD_CANDIDATES"
+  done < "$fetch_input"
 
   rm -f "$cdx_tmp"
   log "archive_fetch: $saved snapshot(s) saved in $ARCHIVE_FILES_DIR (empty dropped: $empty, failed: $failed)"
