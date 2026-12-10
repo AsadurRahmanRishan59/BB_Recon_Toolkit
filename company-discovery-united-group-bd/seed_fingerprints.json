@@ -1,0 +1,62 @@
+{
+  "company": "United Group",
+  "generated": "2026-12-10T08:08:13Z",
+  "seeds": [
+    {
+      "root": "united.com.bd",
+      "whois": {
+        "org": "",
+        "country": "",
+        "email": ""
+      },
+      "tls": {
+        "org": "",
+        "c": "",
+        "cn": "united.com.bd",
+        "sans": [
+          "united.com.bd",
+          "www.united.com.bd"
+        ]
+      },
+      "ip": "172.104.35.212",
+      "asn": "AS63949",
+      "asn_cc": "US",
+      "provider_class": "hosting:linode",
+      "dns": {
+        "host": "united.com.bd",
+        "ttl": 14400,
+        "resolver": [
+          "1.0.0.1:53",
+          "8.8.8.8:53",
+          "8.8.4.4:53",
+          "9.9.9.9:53",
+          "149.112.112.112:53"
+        ],
+        "a": [
+          "172.104.35.212"
+        ],
+        "mx": [
+          "filter.united.com.bd"
+        ],
+        "ns": [
+          "dns1.sambd.net",
+          "dns2.sambd.net"
+        ],
+        "txt": [
+          "v=spf1 +mx +ip4:103.150.48.77 +ip4:103.150.48.4 +ip4:103.150.48.93 +ip4:103.150.48.11 ~all"
+        ],
+        "all": [
+          "united.com.bd.\t14400\tIN\tA\t172.104.35.212",
+          "united.com.bd.\t14400\tIN\tTXT\t\"v=spf1 +mx +ip4:103.150.48.77 +ip4:103.150.48.4 +ip4:103.150.48.93 +ip4:103.150.48.11 ~all\"",
+          "united.com.bd.\t14400\tIN\tMX\t0 filter.united.com.bd.",
+          "united.com.bd.\t43200\tIN\tNS\tdns1.sambd.net.",
+          "united.com.bd.\t43200\tIN\tNS\tdns2.sambd.net."
+        ],
+        "status_code": "NOERROR",
+        "timestamp": "2026-12-10T14:08:04.701381511+06:00",
+        "query-time": "4.593s"
+      }
+    }
+  ],
+  "suggested_aliases": []
+}

@@ -273,6 +273,7 @@ set_paths() {
   JS_URLS="$URL_DIR/js_urls.txt"
   OTHER_URLS="$URL_DIR/other_urls.txt"
   VERIFIED="$URL_DIR/archive_verified.txt"
+  VERIFY_STATUS="$URL_DIR/archive_verify_status.tsv"   # status<TAB>url for EVERY probed URL
   CANDIDATES="$URL_DIR/archive_candidates.txt"
   DEAD_CANDIDATES="$URL_DIR/archive_dead_candidates.txt"
   ARCHIVE_FILES_DIR="$URL_DIR/archive_files"
@@ -646,6 +647,11 @@ phase_verify() {
   require_headers_or_warn
   begin_phase verify
   HEADERS_ALLOWED=1
+  rm -f "$VERIFY_STATUS"
+  # re-apply the CURRENT scope and exclusions: archive_scoped.txt may come from an earlier run
+  local probe="$URL_DIR/.verify_input"
+  _scope_filter_fast < "$SCOPED" > "$probe"
+  if [ ! -s "$probe" ]; then warn "skipping verify: no URL is in the current scope"; return 0; fi
 
   # [C8] httpx path (needs ProjectDiscovery httpx + jq). Records .input, never .url: archive_dead
   # joins on the exact string we passed in, and httpx may normalise .url.
@@ -660,17 +666,21 @@ phase_verify() {
     case "$hxhelp" in *-title*) HX_EXTRA+=(-title) ;; esac
     case "$hxhelp" in *"-hash "*) HX_EXTRA+=(-hash sha256) ;; esac
     # no -follow-redirects on purpose: a redirect could leave scope, and the status we want is the URL's own
-    cmdlog "[httpx verify] $(cmd_str "$hx" -l "$SCOPED" -rl "$RATE" -threads 10 ${HA[@]+"${HA[@]}"})"
-    "$hx" -l "$SCOPED" -rl "$RATE" -threads 10 -timeout 10 -retries 0 -json -silent \
-          -mc 200,201,202,203,204,205,206,300,301,302,303,304,307,308,401,403,405 \
+    cmdlog "[httpx verify] $(cmd_str "$hx" -l "$probe" -rl "$RATE" -threads 10 ${HA[@]+"${HA[@]}"})"
+    "$hx" -l "$probe" -rl "$RATE" -threads 10 -timeout 10 -retries 0 -json -silent \
           ${HX_EXTRA[@]+"${HX_EXTRA[@]}"} -o "$jl" ${HA[@]+"${HA[@]}"} </dev/null 2>>"$LOG_FILE"
-    # whitelist the same statuses the curl loop records (defence in depth: a 404 row must never count as "alive")
+    # only these statuses count as "alive" in archive_verified.txt (same set as the curl loop)
     # 6 columns: status, input, length, type, title, body_sha256 ("-" when absent; "?" makes jq tolerate a non-object .hash)
     jq -r '[.status_code, (.input // .url), .content_length, .content_type, ((.title // "") | if . == "" then "-" else . end), (.hash.body_sha256? // .body_sha256? // .hash.sha256? // "-")] | @tsv' "$jl" 2>/dev/null \
       | awk -F'\t' '$1 ~ /^(2|3)[0-9][0-9]$/ || $1 == 401 || $1 == 403 || $1 == 405' > "$VERIFIED.part"
-    rm -f "$jl"
+    # every response, then 000 for probed URLs that never answered
+    { jq -r 'select((.status_code // 0) > 0) | [.status_code, (.input // .url)] | @tsv' "$jl" 2>/dev/null; } > "$VERIFY_STATUS.part"
+    awk -F'\t' 'NR==FNR { seen[$2]=1; next } !($0 in seen) { print "000\t" $0 }' "$VERIFY_STATUS.part" "$probe" > "$VERIFY_STATUS.none"
+    cat "$VERIFY_STATUS.none" >> "$VERIFY_STATUS.part"
+    mv -f "$VERIFY_STATUS.part" "$VERIFY_STATUS"
+    rm -f "$jl" "$VERIFY_STATUS.none"
     mv -f "$VERIFIED.part" "$VERIFIED"
-    log "verify (httpx): $(count_lines "$VERIFIED") URLs returned a recorded status (of $(count_lines "$SCOPED") probed)"
+    log "verify (httpx): $(count_lines "$VERIFIED") URLs returned a recorded status (of $(count_lines "$probe") probed)"
     if [ -s "$VERIFIED" ]; then mark_done verify; else warn "httpx recorded no live URL -> verify hard-fails"; HARD_FAIL=1; fi
     return 0
   fi
@@ -679,6 +689,7 @@ phase_verify() {
   # fallback curl loop: write to .part and only publish on completion, so an interrupted run
   # can never leave a half-filled archive_verified.txt behind
   : > "$VERIFIED.part"
+  : > "$VERIFY_STATUS.part"
   local url out code attempted=0 ok=0
   while IFS= read -r url; do
     [ -n "$url" ] || continue
@@ -689,14 +700,17 @@ phase_verify() {
     local host; host=$(printf '%s' "$url" | url_to_host)
     host_in_scope "$host" || { rm -f "$out"; continue; }
     local -a H=(); [ "$NO_HEADERS" -eq 0 ] && H=(${FETCH_H[@]+"${FETCH_H[@]}"})
-    code=$(curl -sS -o "$out" -w '%{http_code}' --max-time 10 "${H[@]}" "$url" </dev/null 2>>"$LOG_FILE" || echo "000")
+    code=$(curl -sS -o "$out" -w '%{http_code}' --max-time 10 "${H[@]}" "$url" </dev/null 2>>"$LOG_FILE" || true)
+    [ -n "$code" ] || code="000"
+    printf '%s\t%s\n' "$code" "$url" >> "$VERIFY_STATUS.part"
     rate_sleep "$RATE"
     case "$code" in
       2??|3??|401|403|405) printf '%s\t%s\t-\t-\t-\t-\n' "$code" "$url" >> "$VERIFIED.part"; ok=$((ok + 1)) ;;
     esac
     rm -f "$out"
-  done < "$SCOPED"
+  done < "$probe"
   mv -f "$VERIFIED.part" "$VERIFIED"
+  mv -f "$VERIFY_STATUS.part" "$VERIFY_STATUS"
 
   log "verify: $(count_lines "$VERIFIED") URLs returned a recorded status (of $attempted probed)"
   if [ "$attempted" -gt 0 ] && [ "$ok" -eq 0 ]; then warn "every verify probe failed -> verify hard-fails"; HARD_FAIL=1; fi
@@ -840,21 +854,22 @@ phase_archive_dead() {
 
   # Fast path: reuse archive_verified.txt if verify COMPLETED (unless --include-live).
   # [E1] -s alone is not proof of completion (an interrupted verify leaves a partial file); require the marker.
-  if [ -s "$VERIFIED" ] && [ -f "$(_marker verify)" ] && [ "$INCLUDE_LIVE" -eq 0 ]; then
+  if [ -s "$VERIFY_STATUS" ] && [ -f "$(_marker verify)" ] && [ "$INCLUDE_LIVE" -eq 0 ]; then
     begin_phase archive_dead
     : > "$DEAD_CANDIDATES"
-    local url vcode
+    local url vcode unprobed=0
     while IFS= read -r url; do
       [ -n "$url" ] || continue
-      vcode=$(awk -F'\t' -v u="$url" '$2==u { print $1; exit }' "$VERIFIED")
-      if [ -z "$vcode" ]; then
-        printf 'dead/unverified\t%s\t-\n' "$url" >> "$DEAD_CANDIDATES"      # [B2] placeholder keeps 3 columns
-        ARCHIVE_STATUS["unverified"]=$(( ${ARCHIVE_STATUS["unverified"]:-0} + 1 ))
-      else
-        ARCHIVE_STATUS["$vcode"]=$(( ${ARCHIVE_STATUS["$vcode"]:-0} + 1 ))
-      fi
+      host_in_scope "$(printf '%s' "$url" | url_to_host)" || continue
+      vcode=$(U="$url" awk -F'\t' '$2==ENVIRON["U"] { print $1; exit }' "$VERIFY_STATUS")
+      if [ -z "$vcode" ]; then unprobed=$((unprobed + 1)); continue; fi
+      ARCHIVE_STATUS["$vcode"]=$(( ${ARCHIVE_STATUS["$vcode"]:-0} + 1 ))
+      case "$vcode" in
+        404|410|000) printf '%s\t%s\t-\n' "$vcode" "$url" >> "$DEAD_CANDIDATES" ;;
+      esac
     done < "$CANDIDATES"
-    log "archive_dead: $(count_lines "$DEAD_CANDIDATES") dead/unverified candidate(s) (derived from archive_verified.txt)"
+    [ "$unprobed" -gt 0 ] && warn "archive_dead: $unprobed candidate(s) were not probed by verify; not selected (re-run with --force --verify)"
+    log "archive_dead: $(count_lines "$DEAD_CANDIDATES") dead candidate(s) (derived from verify results)"
     _dead_status_report "$(count_lines "$DEAD_CANDIDATES")" "$(count_lines "$CANDIDATES")"
     mark_done archive_dead
     return 0

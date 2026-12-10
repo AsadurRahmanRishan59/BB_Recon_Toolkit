@@ -1,0 +1,2 @@
+domain	ns	mx	spf_includes	spf_ip	txt_tokens	cname_classes
+united.com.bd	other:sambd.net	self	-	-	-	-

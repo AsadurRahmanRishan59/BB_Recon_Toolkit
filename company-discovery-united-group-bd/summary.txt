@@ -1,0 +1,17 @@
+Company:              United Group
+ASNs:                 1
+Network ranges:       1
+Free-source domains:  511
+Paid-source domains:  16
+Candidate roots:      271
+Verified (PASS):      0
+Unverified:           271
+Verified ranges:      0
+Live IPs:             0
+Output dir:           /run/media/rishan/D0/BUG-BOUNTY/EMON/company-discovery-united-group-bd
+Names kept (fqdns):   532
+3rd-party hosted:     0
+Seeds / related:      1 / 1
+Keywords:             4
+
+PASS is a heuristic, not proof of ownership. Review by hand.
