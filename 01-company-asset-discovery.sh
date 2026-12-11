@@ -23,7 +23,7 @@
 
 set -uo pipefail
 
-VERSION="1.1.0"
+VERSION="1.2.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./reconlib.sh
 . "$SCRIPT_DIR/reconlib.sh"
@@ -46,6 +46,7 @@ ENRICH_MAX=50
 STALE_MONTHS=24
 VERIFY_LIMIT=0
 RANGES_FILE=""
+SKIP_IP_RECON=0
 # CONFIRM_COUNT comes from reconlib (used by --confirm-count via confirm_typed)
 
 PHASES=(asn free_sources paid_sources seed_pivot consolidate verify_owner ip_recon dns_enrich summary)
@@ -55,8 +56,9 @@ GENERIC_SET="foundation university institute association society committee counc
 
 HARD_FAIL=0
 NAME_TOKENS=" "
+SEED_HINT=""
 RESOLVE_READY=0
-VO_IP=""; VO_TLS_ORG=""; VO_TLS_C=""
+VO_IP=""; VO_RANGE=""; VO_TLS_ORG=""; VO_TLS_C=""
 WH_ORG=""; WH_CC=""; WH_EMAIL=""
 TLS_ORG=""; TLS_C=""; TLS_CN=""; TLS_SANS=""
 
@@ -78,7 +80,11 @@ Matching / identity (all opt-in; defaults unchanged):
   --country <CC>         ISO alpha-2 (e.g. BD). A KNOWN WHOIS/cert/RIR country that differs
                          stops counting as evidence and removes that ASN from verified_ranges
   --seed <domain>        human-confirmed domain (repeatable). E1: DNS/TLS/WHOIS to the seed;
-                         VT/Chaos/IntelX pivots if keyed. Derived roots stay UNVERIFIED.
+                         its own A / SPF ip4 / MX / NS IPs -> Team Cymru -> non-cloud ASNs
+                         (seed_asns.txt); VT/Chaos/IntelX pivots if keyed. With --rir-verify the
+                         registry block around each non-cloud IP is promoted to verified_ranges
+                         ONLY if its REGISTRANT matches -k/--alias (and --country, if given).
+                         Derived roots stay UNVERIFIED; provider roots are set aside.
 
 Options:
   -o <dir>               output dir (default ./company-discovery-<company_slug>)
@@ -94,6 +100,7 @@ Options:
   --enrich-max <N>       typed confirmation above N domains (default 50; non-TTY: skipped)
   --verified-ranges-file <f>  CIDRs YOU confirmed (one per line, e.g. picked from asn_prefixes.tsv);
                          added to verified_ranges for ip_recon (still typed-confirm + --ip-max gated)
+  --skip-ip-recon        never run ip_recon (E2 active probing), e.g. until program scope allows IP ranges
   --ip-rate <N>          packets/req per sec in ip_recon (default 50)
   --ip-max <N>           refuse ip_recon if verified-range IP count > N (default 4096)
   --confirm-count <N>    typed-confirmation answer for non-TTY ip_recon (= IP count)
@@ -338,6 +345,11 @@ cloudfunctions.net gcp
 run.app gcp
 googleapis.com gcp
 web.app firebase
+hosted.app firebase
+onrender.com render
+fly.dev fly
+railway.app railway
+netlify.com netlify
 firebaseapp.com firebase
 cloudflaressl.com cloudflare
 workers.dev cloudflare
@@ -450,12 +462,50 @@ cymru_ip() {
 # spf_parts <txt>: prints "inc:<host>" / "ip4:<cidr>" per mechanism of an SPF record.
 spf_parts() {
   printf '%s' "$1" | tr ' ' '\n' | awk '
+    { sub(/^[-+~?]/, "") }   # SPF qualifiers: "+ip4:x" / "~include:y" must parse like "ip4:x" / "include:y"
     /^include:/ {sub(/^include:/,""); print "inc:" $0; next}
     /^redirect=/ {sub(/^redirect=/,""); print "inc:" $0; next}
     /^ip4:/ {sub(/^ip4:/,""); print "ip4:" $0; next}
     /^ip6:/ {sub(/^ip6:/,""); print "ip6:" $0; next}'
 }
 
+# range_to_cidrs <start-ip> <end-ip>: minimal CIDR cover of an inclusive IPv4 range
+# (RDAP/inetnum give ranges; 103.150.48.0 - 103.150.49.255 -> 103.150.48.0/23).
+range_to_cidrs() {
+  is_ipv4 "$1" && is_ipv4 "$2" || return 1
+  local lo hi size bits
+  lo=$(ip2int "$1"); hi=$(ip2int "$2")
+  [ "$lo" -le "$hi" ] || return 1
+  while [ "$lo" -le "$hi" ]; do
+    size=1; bits=0
+    while [ "$bits" -lt 32 ] && [ $(( lo % (size * 2) )) -eq 0 ] && [ $(( lo + size * 2 - 1 )) -le "$hi" ]; do
+      size=$(( size * 2 )); bits=$(( bits + 1 ))
+    done
+    printf '%s/%d\n' "$(int2ip "$lo")" $(( 32 - bits ))
+    lo=$(( lo + size ))
+  done
+}
+
+# seed_root_hint: registrable roots of the --seed domains (space separated)
+seed_root_hint() {
+  local s h r out=""
+  for s in ${SEEDS[@]+"${SEEDS[@]}"}; do
+    h=$(printf '%s' "$s" | tr '[:upper:]' '[:lower:]' | sed -E 's/^\*\.//; s/\.$//; s#^https?://##; s#/.*$##')
+    is_hostlike "$h" || continue
+    r=$(public_suffix_root "$h") || r="$h"
+    out="$out $r"
+  done
+  printf '%s' "${out# }"
+}
+
+# github_gated <host>: GitHub text is full of popular sites. Keep a host only if it
+# carries a company-name token or sits under one of YOUR seed roots.
+github_gated() {
+  local h="$1" r
+  label_has_name_token "$h" && return 0
+  for r in $SEED_HINT; do case "$h" in "$r"|*".$r") return 0 ;; esac; done
+  return 1
+}
 
 # =====================================================================
 # Wrapper (§5.0.10): run_asn_org <company> -> TSV AS<n>\t<org>\t<cidr|->
@@ -538,6 +588,7 @@ parse_args() {
       --from-file) [ $# -ge 2 ] || { echo "--from-file requires a file" >&2; exit 2; }; FROM_FILE="$2"; shift 2 ;;
       --rate) [ $# -ge 2 ] || { echo "--rate requires a number" >&2; exit 2; }; RATE="$2"; shift 2 ;;
       --verified-ranges-file) [ $# -ge 2 ] || { echo "--verified-ranges-file requires a file" >&2; exit 2; }; RANGES_FILE="$2"; shift 2 ;;
+      --skip-ip-recon) SKIP_IP_RECON=1; shift ;;
       --ip-rate) [ $# -ge 2 ] || { echo "--ip-rate requires a number" >&2; exit 2; }; IP_RATE="$2"; shift 2 ;;
       --ip-max) [ $# -ge 2 ] || { echo "--ip-max requires a number" >&2; exit 2; }; IP_MAX="$2"; shift 2 ;;
       --confirm-count) [ $# -ge 2 ] || { echo "--confirm-count requires a number" >&2; exit 2; }; CONFIRM_COUNT="$2"; shift 2 ;;
@@ -602,6 +653,14 @@ set_paths() {
   KEYWORDS="$OUT_DIR/keywords.txt"
   PIVOTS="$OUT_DIR/pivots.md"
   RESOLVE_MAP="$OUT_DIR/.resolve.tsv"
+  # --- v1.2 additions ---
+  ASN_BY_NAME="$RAW_DIR/asn_by_name.tsv"
+  SEED_IPS="$OUT_DIR/seed_ips.tsv"
+  SEED_IPS_RAW="$OUT_DIR/.seed_ips.raw"
+  SEED_HOSTS_RAW="$OUT_DIR/.seed_hosts.raw"
+  SEED_RANGES="$OUT_DIR/seed_ranges.tsv"
+  SEED_PROVIDERS="$OUT_DIR/seed_providers.txt"
+  SEED_CORR="$OUT_DIR/seed_corroboration.tsv"
 }
 
 # =====================================================================
@@ -613,8 +672,17 @@ phase_asn() {
   if resume_ok asn "$ASN_LIST"; then return 0; fi
   begin_phase asn
   names_are_matchable || warn "asn: '$COMPANY' has no distinctive token; ASN/range ownership can never be verified. Use --alias \"<legal or brand name>\"."
-  local raw; raw=$(mktemp)
-  run_asn_org "$COMPANY" > "$raw" 2>>"$LOG_FILE" || true
+  local raw one nm nkey seen=" "; raw=$(mktemp); mkdir -p "$RAW_DIR"
+  printf 'searched_name\tasn\torg\tcidr\n' > "$ASN_BY_NAME"
+  local -a asn_names=("$COMPANY"); asn_names+=("${ALIASES[@]+"${ALIASES[@]}"}")
+  for nm in "${asn_names[@]}"; do          # -k, every --alias, --legal-name (de-duplicated)
+    nkey=$(squash "$nm"); case "$seen" in *" $nkey "*) continue ;; esac; seen="$seen$nkey "
+    one=$(mktemp)
+    run_asn_org "$nm" > "$one" 2>>"$LOG_FILE" || true
+    cat "$one" >> "$raw"
+    awk -F'\t' -v n="$nm" 'NF>=3 {print n "\t" $1 "\t" $2 "\t" $3}' "$one" >> "$ASN_BY_NAME"
+    rm -f "$one"
+  done
   # asn_list.txt: AS<n>\t<org>, sorted unique (drop placeholder AS0 rows w/o org)
   awk -F'\t' 'NF>=2 && $1!="" && $1!="AS0" {print $1"\t"$2}' "$raw" | usort > "$ASN_LIST" || : > "$ASN_LIST"
   # network_ranges.txt: <cidr>\tAS<n>, sorted unique (only rows with a cidr)
@@ -762,12 +830,12 @@ phase_paid_sources() {
   if [ -n "${GITHUB_TOKEN:-}" ] && have curl && have jq; then
     # quoted phrase; hostnames pulled from matched text fragments only, then
     # filtered (real TLD, no filenames / Java packages / identifiers).
-    local gh h; gh=$(mktemp)
+    local gh h; gh=$(mktemp); SEED_HINT=$(seed_root_hint)
     curl -sS --max-time 30 -H "Authorization: token $GITHUB_TOKEN" -H "Accept: application/vnd.github.text-match+json" \
       "https://api.github.com/search/code?q=%22$(urlenc "$COMPANY")%22&per_page=100" > "$gh" 2>>"$LOG_FILE" || true
     jq -r '.items[]?.text_matches[]?.fragment // empty' "$gh" 2>/dev/null \
       | grep -oiE '[a-z0-9][a-z0-9_-]*(\.[a-z0-9_-]+)+' | tr '[:upper:]' '[:lower:]' | usort \
-      | while IFS= read -r h; do github_host_ok "$h" && printf '%s\n' "$h"; done >> "$RAW_DIR/github.txt"
+      | while IFS= read -r h; do github_host_ok "$h" && github_gated "$h" && printf '%s\n' "$h"; done >> "$RAW_DIR/github.txt"
     rm -f "$gh"
     rate_sleep "$RATE"
   else warn "GitHub skipped (GITHUB_TOKEN unset or curl/jq missing)"; fi
@@ -864,7 +932,7 @@ footprint_rows() {
           *) tok=$(printf '%s' "$t" | grep -oiE '^[a-z0-9._-]*(verification|challenge)[a-z0-9._-]*' | head -1)
              [ -n "$tok" ] && csv_add tokl "$tok" ;;
         esac
-      done < <(printf '%s' "$txt" | tr '\037' '\n')
+      done < <(printf '%s\n' "$txt" | tr '\037' '\n')   # trailing newline: read drops an unterminated LAST line (= the only SPF record)
       printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$d" "${nsl:--}" "${mxl:--}" "${incl:--}" "${ipl:--}" "${tokl:--}" "${cnl:--}"
     done
 }
@@ -879,6 +947,8 @@ related_add() {
   r=$(public_suffix_root "$h") || return 0
   [ "$r" = "$CUR_SEED" ] && return 0
   case "$r" in gmail.com|yahoo.com|hotmail.com|outlook.com|icloud.com|proton.me|protonmail.com|live.com|qq.com|163.com) return 0 ;; esac
+  # a seed's DNS/mail HOSTING provider is infrastructure, not a sibling: keep it out of the candidate pool
+  if [ "$via" = "ns-mx" ]; then printf '%s\tseed=%s;via=%s\n' "$r" "$CUR_SEED" "$via" >> "$SEED_PROVIDERS"; return 0; fi
   printf '%s\tseed=%s;via=%s\n' "$r" "$CUR_SEED" "$via" >> "$SEED_RELATED"
 }
 
@@ -909,6 +979,47 @@ seed_third_party() { # <root>: domain-keyed pivots (third parties only; seeds on
   fi
 }
 
+dnsx_a() { # <list> -> JSON lines (A records only)
+  have dnsx || return 1
+  local rl; rl=$(awk -v r="$RATE" 'BEGIN{r=int(r); if(r<1)r=1; print r}')
+  dnsx -l "$1" -a -json -silent -rl "$rl" 2>>"$LOG_FILE"
+}
+
+seed_ip_add() { # <ip> <source> <host> <seed>  -> raw list of infrastructure IPs the seed itself declares
+  is_ipv4 "$1" || return 0
+  printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" >> "$SEED_IPS_RAW"
+}
+
+# seed_range_for_ip <ip> <asn>: RDAP (third party) -> the registry block that holds the IP.
+# PROMOTED to seed_ranges.tsv only if the block's REGISTRANT matches the company/alias AND, when
+# --country is given, its country equals it. Anything else is logged and left alone.
+seed_range_for_ip() {
+  local ip="$1" asn="$2" rd start end cc holder c bits
+  rd=$(mktemp)
+  if ! fetch_url --third-party "https://rdap.org/ip/$ip" "$rd" "$RATE" 30 || ! jq -e . "$rd" >/dev/null 2>&1; then
+    rm -f "$rd"; warn "seed range: RDAP lookup failed for $ip"; return 1
+  fi
+  start=$(jq -r '.startAddress // empty' "$rd" 2>/dev/null)
+  end=$(jq -r '.endAddress // empty' "$rd" 2>/dev/null)
+  cc=$(jq -r '.country // empty' "$rd" 2>/dev/null)
+  holder=$(jq -r '[.. | objects | select(has("roles")) | select(.roles[]? == "registrant") | .vcardArray[1][]? | select(.[0]=="fn") | .[3]] | .[0] // empty' "$rd" 2>/dev/null)
+  rm -f "$rd"
+  [ -n "$start" ] && [ -n "$end" ] || { warn "seed range: RDAP for $ip had no address range"; return 1; }
+  if [ -z "$holder" ] || ! org_matches_company "$holder"; then
+    log "seed range: $ip sits in $start-$end held by '${holder:-unknown}' (${cc:-?}); registrant does not match -> NOT promoted"; return 0
+  fi
+  if [ -n "$COUNTRY" ] && [ "$(cc_norm "$cc")" != "$COUNTRY" ]; then
+    log "seed range: $ip block country '${cc:-?}' != $COUNTRY -> NOT promoted"; return 0
+  fi
+  for c in $(range_to_cidrs "$start" "$end"); do
+    bits="${c#*/}"
+    if [ "$bits" -lt 16 ]; then warn "seed range: $c is larger than /16 -> NOT promoted"; continue; fi
+    awk -F'\t' -v c="$c" '$1==c{f=1} END{exit !f}' "$SEED_RANGES" 2>/dev/null \
+      || printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$c" "$asn" "$ip" "$holder" "${cc:--}" "rdap-ip:registrant-match" >> "$SEED_RANGES"
+    log "seed range: $c ($asn) promoted: registrant '$holder', country ${cc:-?}"
+  done
+}
+
 phase_seed_pivot() {
   selected seed_pivot || return 0
   [ "${#SEEDS[@]}" -gt 0 ] || return 0
@@ -928,15 +1039,17 @@ phase_seed_pivot() {
   usort < "$SEED_ROOTS.tmp" > "$SEED_ROOTS"; rm -f "$SEED_ROOTS.tmp"
   usort < "$RAW_DIR/seed.txt" > "$RAW_DIR/seed.txt.u" && mv "$RAW_DIR/seed.txt.u" "$RAW_DIR/seed.txt"
   if [ ! -s "$SEED_ROOTS" ]; then warn "seed_pivot: no usable seeds"; return 0; fi
-  : > "$RAW_DIR/seed_tls.txt"; : > "$SEED_RELATED"; : > "$SEED_ASNS"
+  : > "$RAW_DIR/seed_tls.txt"; : > "$SEED_RELATED"; : > "$SEED_ASNS"; : > "$SEED_PROVIDERS"; : > "$SEED_RANGES"
   : > "$RAW_DIR/pivot_vt.txt"; : > "$RAW_DIR/pivot_chaos.txt"; : > "$RAW_DIR/pivot_intelx.txt"
-  { [ -n "${VT_API_KEY:-${VIRUSTOTAL_API_KEY:-}}" ] || warn "VirusTotal pivot skipped (VT_API_KEY unset)"; } || true
+  : > "$SEED_IPS_RAW"; : > "$SEED_HOSTS_RAW"
+  [ -n "${VT_API_KEY:-${VIRUSTOTAL_API_KEY:-}}" ] || warn "VirusTotal pivot skipped (VT_API_KEY unset)"
   [ -n "${CHAOS_KEY:-}" ] || warn "Chaos pivot skipped (CHAOS_KEY unset)"
   [ -n "${INTELX_API_KEY:-}" ] || warn "IntelX pivot skipped (INTELX_API_KEY unset)"
+  have dig || warn "Team Cymru ASN lookups need dig; seed IPs will not be mapped to ASNs"
 
   local dj fp; dj=$(mktemp); fp=$(mktemp)
   if ! dnsx_records "$SEED_ROOTS" > "$dj"; then warn "seed DNS records skipped (dnsx missing or failed)"; : > "$dj"; fi
-  local w_org w_cc w_email t_org t_c t_cn t_sans host dobj ip asn prefix acc cls r san m
+  local w_org w_cc w_email t_org t_c t_cn t_sans host dobj ip san m
   while IFS= read -r root; do
     CUR_SEED="$root"
     log "seed_pivot: fingerprinting $root"
@@ -952,33 +1065,75 @@ phase_seed_pivot() {
     done
     [ -n "$w_email" ] && related_add "${w_email##*@}" "whois-email"
     dobj=$(jq -c --arg r "$root" 'select(.host==$r)' "$dj" 2>/dev/null | head -1)
-    ip=""; asn=""; acc=""; cls=""
+    ip=""
     if [ -n "$dobj" ]; then
       ip=$(printf '%s' "$dobj" | jq -r '.a[0]? // empty' 2>/dev/null)
       for m in $(printf '%s' "$dobj" | jq -r '(.ns[]?, .mx[]?) | sub("^[0-9]+ +";"")' 2>/dev/null); do related_add "$m" "ns-mx"; done
       printf '%s' "$dobj" | jq -r '.txt[]? | select(startswith("v=spf1"))' 2>/dev/null | while IFS= read -r m; do
         spf_parts "$m" | sed -n 's/^inc://p'
       done | while IFS= read -r m; do related_add "$m" "spf"; done
-    fi
-    if [ -n "$ip" ] && r=$(cymru_ip "$ip"); then
-      IFS=$'\t' read -r asn prefix acc <<<"$r"
-      cls=$(asn_provider "$asn" 2>/dev/null || true)
-      [ -n "$cls" ] || printf '%s\t%s\t%s\n' "$asn" "$root" "$acc" >> "$SEED_ASNS"
+      # infrastructure the seed ITSELF declares: its A records, its SPF ip4 list, and its own MX/NS hosts
+      for m in $(printf '%s' "$dobj" | jq -r '.a[]?' 2>/dev/null); do seed_ip_add "$m" a "$root" "$root"; done
+      printf '%s' "$dobj" | jq -r '.txt[]? | select(startswith("v=spf1"))' 2>/dev/null | while IFS= read -r m; do
+        spf_parts "$m" | sed -n 's/^ip4://p'
+      done | while IFS= read -r m; do seed_ip_add "${m%%/*}" spf "spf:$m" "$root"; done
+      for m in $(printf '%s' "$dobj" | jq -r '(.mx[]? | sub("^[0-9]+ +";"")), (.ns[]?)' 2>/dev/null); do
+        m="${m%.}"
+        [ "$(label_host "$m" "$root")" = "self" ] && printf '%s\t%s\n' "$m" "$root" >> "$SEED_HOSTS_RAW"
+      done
     fi
     seed_third_party "$root"
     jq -nc --arg root "$root" --arg wo "$w_org" --arg wc "$w_cc" --arg we "$w_email" \
        --arg to "$t_org" --arg tc "$t_c" --arg tcn "$t_cn" --arg ts "$t_sans" \
-       --arg ip "$ip" --arg asn "$asn" --arg acc "$acc" --arg cls "$cls" --argjson dns "${dobj:-null}" \
-       '{root:$root, whois:{org:$wo,country:$wc,email:$we}, tls:{org:$to,c:$tc,cn:$tcn,sans:($ts|split(",")|map(select(length>0)))}, ip:$ip, asn:$asn, asn_cc:$acc, provider_class:$cls, dns:$dns}' >> "$fp"
+       --arg ip "$ip" --argjson dns "${dobj:-null}" \
+       '{root:$root, whois:{org:$wo,country:$wc,email:$we}, tls:{org:$to,c:$tc,cn:$tcn,sans:($ts|split(",")|map(select(length>0)))}, ip:$ip, dns:$dns}' >> "$fp"
     rate_sleep "$RATE"
   done < "$SEED_ROOTS"
+
+  # resolve the seed's own MX/NS hosts (one batch) and add their IPs
+  if [ -s "$SEED_HOSTS_RAW" ]; then
+    local hl; hl=$(mktemp)
+    awk -F'\t' 'NF{print $1}' "$SEED_HOSTS_RAW" | usort > "$hl"
+    if dnsx_a "$hl" > "$hl.json"; then
+      jq -r '.host as $h | .a[]? | [$h, .] | @tsv' "$hl.json" 2>/dev/null | while IFS=$'\t' read -r m ip; do
+        seed_ip_add "$ip" own-host "$m" "$(awk -F'\t' -v h="$m" '$1==h{print $2; exit}' "$SEED_HOSTS_RAW")"
+      done
+    fi
+    rm -f "$hl" "$hl.json"
+  fi
+
+  # ip -> ASN (Team Cymru DNS, third party) -> class. Non-cloud ASNs become seed_asns.txt;
+  # with --rir-verify, the registry block around each non-cloud IP is looked up and promoted
+  # to seed_ranges.tsv ONLY when its registrant matches (see seed_range_for_ip).
+  printf 'ip\tsource\thost\tasn\tprefix\tcc\tclass\n' > "$SEED_IPS"
+  local src sd r asn prefix acc cls
+  awk -F'\t' '{ if (!($1 in s)) { o[++n]=$1; s[$1]=$2; h[$1]=$3; d[$1]=$4 } else if (index("," s[$1] ",", "," $2 ",")==0) s[$1]=s[$1] "," $2 }
+              END { for (i=1;i<=n;i++) print o[i] "\t" s[o[i]] "\t" h[o[i]] "\t" d[o[i]] }' "$SEED_IPS_RAW" \
+  | while IFS=$'\t' read -r ip src host sd; do
+      asn="-"; prefix="-"; acc="-"; cls="unmapped"
+      if r=$(cymru_ip "$ip" </dev/null); then
+        IFS=$'\t' read -r asn prefix acc <<<"$r"
+        cls=$(asn_provider "$asn" 2>/dev/null || true)
+        if [ -n "$cls" ]; then :; else
+          cls="other"
+          printf '%s\t%s\t%s\n' "$asn" "$sd" "${acc:--}" >> "$SEED_ASNS"
+          if [ "$RIR_VERIFY" -eq 1 ] && have curl && have jq \
+             && ! { [ -s "$SEED_RANGES" ] && cidr_for_ip "$ip" "$SEED_RANGES" >/dev/null 2>&1; }; then
+            seed_range_for_ip "$ip" "$asn" </dev/null || true
+          fi
+        fi
+      fi
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$ip" "$src" "$host" "${asn:--}" "${prefix:--}" "${acc:--}" "$cls" >> "$SEED_IPS"
+    done
+  rm -f "$SEED_IPS_RAW" "$SEED_HOSTS_RAW"
+  awk -F'\t' '!s[$1]++' "$SEED_ASNS" > "$SEED_ASNS.u" && mv "$SEED_ASNS.u" "$SEED_ASNS"
   usort < "$SEED_RELATED" > "$SEED_RELATED.u" && mv "$SEED_RELATED.u" "$SEED_RELATED"
-  usort < "$SEED_ASNS" > "$SEED_ASNS.u" && mv "$SEED_ASNS.u" "$SEED_ASNS"
+  usort < "$SEED_PROVIDERS" > "$SEED_PROVIDERS.u" && mv "$SEED_PROVIDERS.u" "$SEED_PROVIDERS"
   jq -s --arg c "$COMPANY" '{company:$c, generated:(now|todate), seeds:., suggested_aliases:([.[]|(.whois.org, .tls.org)]|map(select(. != null and . != ""))|unique)}' "$fp" > "$SEED_FP" 2>>"$LOG_FILE" || : > "$SEED_FP"
   local sug; sug=$(jq -r '.suggested_aliases[]?' "$SEED_FP" 2>/dev/null | tr '\n' ';')
   [ -n "$sug" ] && say "seed_pivot: legal-entity strings seen on seeds (NOT applied; review, then pass as --alias/--legal-name): $sug"
   rm -f "$dj" "$fp"
-  log "seed_pivot: $(count_lines "$SEED_ROOTS") seed root(s), $(count_lines "$SEED_RELATED") related root(s) (unverified), $(count_lines "$SEED_ASNS") non-cloud ASN(s)"
+  log "seed_pivot: $(count_lines "$SEED_ROOTS") seed root(s); $(( $(count_lines "$SEED_IPS") > 0 ? $(count_lines "$SEED_IPS") - 1 : 0 )) infrastructure IP(s); non-cloud ASN(s): $(awk -F'\t' '{printf "%s ", $1}' "$SEED_ASNS"); promoted range(s): $(count_lines "$SEED_RANGES"); $(count_lines "$SEED_RELATED") related root(s) (unverified); $(count_lines "$SEED_PROVIDERS") provider root(s) set aside"
   mark_done seed_pivot
 }
 
@@ -1095,12 +1250,17 @@ is_resolved() { awk -F'\t' -v d="$1" '$1==d{f=1} END{exit !f}' "$RESOLVE_MAP" 2>
 vo_asn() { # <D> -> 0 if D's A record falls in a company range (uses the batched map)
   local D="$1" ip cidr as org
   VO_IP=$(awk -F'\t' -v d="$D" '$1==d{print $2; exit}' "$RESOLVE_MAP" 2>/dev/null)
+  VO_RANGE=""
   ip="$VO_IP"
-  [ -n "$ip" ] && [ -s "$NET_RANGES" ] || return 1
-  cidr=$(cidr_for_ip "$ip" "$NET_RANGES") || return 1
-  as=$(awk -F'\t' -v c="$cidr" '$1==c{print $2; exit}' "$NET_RANGES")
-  org=$(awk -F'\t' -v a="$as" '$1==a{print $2; exit}' "$ASN_LIST")
-  org_matches_company "$org"
+  [ -n "$ip" ] || return 1
+  if [ -s "$NET_RANGES" ] && cidr=$(cidr_for_ip "$ip" "$NET_RANGES"); then
+    as=$(awk -F'\t' -v c="$cidr" '$1==c{print $2; exit}' "$NET_RANGES")
+    org=$(awk -F'\t' -v a="$as" '$1==a{print $2; exit}' "$ASN_LIST")
+    if org_matches_company "$org"; then VO_RANGE="$cidr"; return 0; fi
+  fi
+  # registry block promoted from the seed's own infrastructure (registrant matched + country ok)
+  if [ -s "$SEED_RANGES" ] && cidr=$(cidr_for_ip "$ip" "$SEED_RANGES"); then VO_RANGE="$cidr"; return 0; fi
+  return 1
 }
 
 # build_resolve_map <file>: ONE batched dnsx A lookup for all candidates (replaces
@@ -1155,7 +1315,7 @@ rir_enrich_step() {
     n="${as#AS}"; rd=$(mktemp); pf=$(mktemp)
     holder="-"; cc="-"; reg="-"; handle="-"; emails=""; npfx=0; allnames="$org"
     if fetch_url --third-party "https://rdap.org/autnum/$n" "$rd" "$RATE" 30 && jq -e . "$rd" >/dev/null 2>&1; then
-      holder=$(jq -r '([.. | objects | select(has("vcardArray")) | .vcardArray[1][]? | select(.[0]=="fn") | .[3]] | .[0]) // .name // "-"' "$rd" 2>/dev/null)
+      holder=$(jq -r '([.. | objects | select(has("roles")) | select(.roles[]? == "registrant") | .vcardArray[1][]? | select(.[0]=="fn") | .[3]] | .[0]) // .name // "-"' "$rd" 2>/dev/null)
       allnames="$org;$(jq -r '[(.. | objects | select(has("vcardArray")) | .vcardArray[1][]? | select(.[0]=="fn") | .[3]), .name] | map(select(. != null and . != "")) | join(";")' "$rd" 2>/dev/null)"
       cc=$(jq -r '.country // "-"' "$rd" 2>/dev/null)
       reg=$(jq -r '.port43 // "-"' "$rd" 2>/dev/null)
@@ -1192,7 +1352,32 @@ rir_enrich_step() {
   log "rir_enrich: wrote $(( $(count_lines "$ASN_ENRICHED") - 1 )) ASN row(s) -> asn_enriched.tsv, prefixes -> asn_prefixes.tsv"
   local hint
   hint=$(awk -F'\t' 'NR>1 && $9 ~ /name=yes/ && $9 !~ /MISMATCH/ && $9 ~ /email_in_verified=yes/ {printf "%s(%s) ", $1, $2}' "$ASN_ENRICHED")
-  [ -n "$hint" ] && say "rir_enrich: registry holder + country + contact email corroborate: $hint-- review asn_prefixes.tsv and pass the CIDRs you accept via --verified-ranges-file (nothing was added automatically)"
+  [ -n "$hint" ] && say "rir_enrich: registry holder + country + contact email corroborate: $hint-- review asn_prefixes.tsv and pass the CIDRs you accept via --verified-ranges-file (only registry blocks around YOUR seed's own IPs are promoted automatically; see seed_ranges.tsv)"
+}
+
+# write_seed_corroboration: which candidates share infrastructure with a seed. TAGS ONLY: no verdict
+# changes, no promotion. Rows appear only when at least one signal is "yes".
+write_seed_corroboration() {
+  [ -s "$SEED_ROOTS" ] && [ -s "$EVIDENCE" ] || return 0
+  local sans d wo wc we to tc ip cc al rg s1 s2 s3 s4
+  sans=$(mktemp)
+  if [ -s "$RAW_DIR/seed_tls.txt" ]; then
+    while IFS= read -r d; do public_suffix_root "$d" 2>/dev/null || printf '%s' "$d"; echo; done < "$RAW_DIR/seed_tls.txt" | usort > "$sans"
+  fi
+  printf 'domain\tip\tshares_ip_with_seed\tip_in_seed_or_verified_range\tin_seed_tls_sans\twhois_email_is_seed_domain\n' > "$SEED_CORR"
+  tail -n +2 "$EVIDENCE" | while IFS=$'\t' read -r d wo wc we to tc ip cc al rg; do
+    grep -qxF "$d" "$SEED_ROOTS" && continue
+    s1=no; s2=no; s3=no; s4=no
+    if [ "$ip" != "-" ]; then
+      [ -s "$SEED_IPS" ] && awk -F'\t' -v i="$ip" 'NR>1 && $1==i{f=1} END{exit !f}' "$SEED_IPS" && s1=yes
+      { [ -s "$SEED_RANGES" ] && cidr_for_ip "$ip" "$SEED_RANGES" >/dev/null 2>&1; } && s2=yes
+      { [ -s "$VERIFIED_RANGES" ] && cidr_for_ip "$ip" "$VERIFIED_RANGES" >/dev/null 2>&1; } && s2=yes
+    fi
+    grep -qxF "$d" "$sans" 2>/dev/null && s3=yes
+    [ "$we" != "-" ] && grep -qxF "${we##*@}" "$SEED_ROOTS" && s4=yes
+    if [ "$s1$s2$s3$s4" != "nononono" ]; then printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$d" "$ip" "$s1" "$s2" "$s3" "$s4"; fi
+  done >> "$SEED_CORR"
+  rm -f "$sans"
 }
 
 phase_verify_owner() {
@@ -1209,7 +1394,7 @@ phase_verify_owner() {
   begin_phase verify_owner
   : > "$VERIFIED"; : > "$UNVERIFIED"; : > "$VERIF_REPORT"
   printf 'domain\twhois\ttls\tasn\tverdict\tevidence\n' >> "$VERIF_REPORT"
-  printf 'domain\twhois_org\twhois_cc\twhois_email\ttls_org\ttls_c\tip\tcc_tld\n' > "$EVIDENCE"
+  printf 'domain\twhois_org\twhois_cc\twhois_email\ttls_org\ttls_c\tip\tcc_tld\tasn_leg\trange\n' > "$EVIDENCE"
 
   local ordered; ordered=$(mktemp)
   verify_order > "$ordered"
@@ -1220,7 +1405,7 @@ phase_verify_owner() {
   while IFS= read -r D; do
     [ -n "$D" ] || continue
     w=no; t=no; asn=no; n=0; ev=""
-    WH_ORG=""; WH_CC=""; WH_EMAIL=""; VO_TLS_ORG=""; VO_TLS_C=""; VO_IP=""
+    WH_ORG=""; WH_CC=""; WH_EMAIL=""; VO_TLS_ORG=""; VO_TLS_C=""; VO_IP=""; VO_RANGE=""
     # cheapest leg first (local lookup), then WHOIS, then TLS only if it can still matter
     if vo_asn "$D"; then asn=yes; n=$((n+1)); fi
     if vo_whois "$D"; then w=yes; n=$((n+1)); fi
@@ -1235,7 +1420,7 @@ phase_verify_owner() {
     elif [ "$n" -eq 1 ]; then verdict=PARTIAL; printf '%s\tPARTIAL\n' "$D" >> "$UNVERIFIED"
     else verdict=FAIL; printf '%s\tFAIL\n' "$D" >> "$UNVERIFIED"; fi
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$D" "$w" "$t" "$asn" "$verdict" "${ev:-none}" >> "$VERIF_REPORT"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$D" "${WH_ORG:--}" "${WH_CC:--}" "${WH_EMAIL:--}" "${VO_TLS_ORG:--}" "${VO_TLS_C:--}" "${VO_IP:--}" "$(tld_cc "$D" || echo -)" >> "$EVIDENCE"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$D" "${WH_ORG:--}" "${WH_CC:--}" "${WH_EMAIL:--}" "${VO_TLS_ORG:--}" "${VO_TLS_C:--}" "${VO_IP:--}" "$(tld_cc "$D" || echo -)" "$asn" "${VO_RANGE:--}" >> "$EVIDENCE"
     rate_sleep "$RATE"
   done < "$ordered"
   rm -f "$ordered" "$RESOLVE_MAP"
@@ -1256,6 +1441,16 @@ phase_verify_owner() {
     fi
     printf '%s\t%s\n' "$cidr" "$as" >> "$VERIFIED_RANGES"
   done < "$NET_RANGES"
+  # registry blocks around the SEED'S OWN infrastructure whose registrant matched (seed_ranges.tsv)
+  if [ -s "$SEED_RANGES" ]; then
+    local sr_cidr sr_as sr_rest
+    while IFS=$'\t' read -r sr_cidr sr_as sr_rest; do
+      [ -n "$sr_cidr" ] || continue
+      awk -F'\t' -v c="$sr_cidr" '$1==c{f=1} END{exit !f}' "$VERIFIED_RANGES" 2>/dev/null \
+        || printf '%s\t%s\n' "$sr_cidr" "$sr_as" >> "$VERIFIED_RANGES"
+    done < "$SEED_RANGES"
+  fi
+  write_seed_corroboration
 
   log "verify_owner: $(count_lines "$VERIFIED") PASS, $(count_lines "$UNVERIFIED") unverified, $(count_lines "$VERIFIED_RANGES") verified ranges"
   say "NOTE: PASS is a heuristic, not proof of ownership. Review by hand before using as scope."
@@ -1280,6 +1475,10 @@ ingest_ranges_file() {
 phase_ip_recon() {
   selected ip_recon || return 0
   log "# ---- Phase: ip_recon (E2: probes of VERIFIED ranges only) ----"
+  if [ "$SKIP_IP_RECON" -eq 1 ]; then
+    log "ip_recon skipped (--skip-ip-recon); verified_ranges.txt is kept for later: $(count_lines "$VERIFIED_RANGES") range(s)"
+    return 0
+  fi
   ingest_ranges_file
   if [ ! -s "$VERIFIED_RANGES" ]; then warn "no verified ranges; skipping ip_recon"; return 0; fi
   if resume_ok ip_recon "$LIVE_IPS"; then return 0; fi
@@ -1489,6 +1688,7 @@ phase_summary() {
     printf '%-22s%s\n' "Names kept (fqdns):" "$(( $(count_lines "$CAND_FQDNS") > 0 ? $(count_lines "$CAND_FQDNS") - 1 : 0 ))"
     printf '%-22s%s\n' "3rd-party hosted:"   "$(( $(count_lines "$THIRD_PARTY") > 0 ? $(count_lines "$THIRD_PARTY") - 1 : 0 ))"
     printf '%-22s%s\n' "Seeds / related:"    "$(count_lines "$SEED_ROOTS") / $(count_lines "$SEED_RELATED")"
+    printf '%-22s%s\n' "Seed ASNs / ranges:" "$(count_lines "$SEED_ASNS") / $(count_lines "$SEED_RANGES")"
     printf '%-22s%s\n' "Keywords:"           "$(count_lines "$KEYWORDS")"
     printf '\nPASS is a heuristic, not proof of ownership. Review by hand.\n'
   } > "$SUMMARY"
@@ -1504,16 +1704,17 @@ do_dry_run() {
   [ "${#ALIASES[@]}" -gt 0 ] && say "aliases: ${ALIASES[*]}"
   [ -n "$COUNTRY" ] && say "country gate: $COUNTRY (known mismatching WHOIS/cert/RIR country stops counting as evidence)"
   names_are_matchable || say "WARNING: '$COMPANY' has no distinctive token; verify_owner would skip. Use --alias."
-  say "phase asn:           run_asn_org via amass intel -org, asnmap -org -json, metabigor net --org (fallback)"
+  say "phase asn:           run_asn_org for -k and each --alias/--legal-name: amass intel -org, asnmap -org -json, metabigor net --org (fallback)"
   say "phase free_sources:  crt.sh identity JSON (q=$COMPANY)$([ -n "$LEGAL_NAME" ] && echo " + O=$LEGAL_NAME"); keeps names + cert dates; prints dorks"
   say "phase paid_sources:  SecurityTrails$([ -n "${SECURITYTRAILS_API_KEY:-}" ] && echo '(key set)' || echo '(skip:no key)'), Shodan$([ -n "${SHODAN_API_KEY:-}" ] && echo '(key set)' || echo '(skip:no key)'), Censys$([ -n "${CENSYS_API_ID:-}" ] && echo '(id set)' || echo '(skip:no id)'), GitHub$([ -n "${GITHUB_TOKEN:-}" ] && echo '(token set)' || echo '(skip:no token)'), Netlas$([ -n "${NETLAS_API_KEY:-}" ] && echo '(key set)' || echo '(skip:no key)')"
   if [ "${#SEEDS[@]}" -gt 0 ]; then
-    say "phase seed_pivot:    E1 DNS/TLS/WHOIS to seeds (${SEEDS[*]}); Team Cymru DNS; VT$([ -n "${VT_API_KEY:-${VIRUSTOTAL_API_KEY:-}}" ] && echo '(key)' || echo '(skip)') Chaos$([ -n "${CHAOS_KEY:-}" ] && echo '(key)' || echo '(skip)') IntelX$([ -n "${INTELX_API_KEY:-}" ] && echo '(key)' || echo '(skip)')"
+    say "phase seed_pivot:    E1 DNS/TLS/WHOIS to seeds (${SEEDS[*]}); own A/SPF-ip4/MX/NS IPs -> Team Cymru DNS -> non-cloud ASNs$([ "$RIR_VERIFY" -eq 1 ] && echo '; RDAP block around each IP, promoted only if registrant matches'); VT$([ -n "${VT_API_KEY:-${VIRUSTOTAL_API_KEY:-}}" ] && echo '(key)' || echo '(skip)') Chaos$([ -n "${CHAOS_KEY:-}" ] && echo '(key)' || echo '(skip)') IntelX$([ -n "${INTELX_API_KEY:-}" ] && echo '(key)' || echo '(skip)')"
   else
     say "phase seed_pivot:    no-op (no --seed)"
   fi
   say "phase consolidate:   union -> shared-platform split -> public_suffix_root -> candidate_root_domains.txt (+ candidate_fqdns.tsv, candidates_scored.tsv, third_party_hosted.txt, rejected_candidates.tsv)"
   say "phase verify_owner:  one batched dnsx A; per candidate (best-scored first): asn(local), whois, openssl :443 only if still reachable (E1)$([ "$RIR_VERIFY" -eq 1 ] && echo '; + RDAP/RIPEstat per ASN (third-party)')"
+  [ "$SKIP_IP_RECON" -eq 1 ] && say "phase ip_recon:      SKIPPED (--skip-ip-recon)" || \
   say "phase ip_recon:      typed IP-count confirm; nmap -sn, naabu -p 80,443,8080,8443, httpx -tls-grab, dnsx (E2, verified ranges only)"
   if [ "$ENRICH_DNS" -eq 1 ]; then say "phase dns_enrich:     dnsx NS/MX/TXT/CNAME for PASS + seed domains (E1 extension; typed confirm above --enrich-max $ENRICH_MAX)"
   else say "phase dns_enrich:     no-op (no --enrich-dns)"; fi
@@ -1579,6 +1780,37 @@ _selftest() {
   [ "$(asn_provider 13335)" = "cdn:cloudflare" ] || { echo "FAIL: asn_provider cf"; fail=1; }
   asn_provider AS134178 >/dev/null && { echo "FAIL: asn_provider false positive"; fail=1; }
   [ "$(spf_parts 'v=spf1 ip4:203.0.113.0/24 include:_spf.google.com -all' | tr '\n' ' ')" = "ip4:203.0.113.0/24 inc:_spf.google.com " ] || { echo "FAIL: spf_parts"; fail=1; }
+  # v1.2.0 regression locks ------------------------------------------------------------
+  # (1) SPF with "+" qualifiers (the real united.com.bd record shape) must yield every ip4
+  local spf got
+  spf='v=spf1 +mx +ip4:103.150.48.77 +ip4:103.150.48.4 +ip4:103.150.48.93 +ip4:103.150.48.11 -all'
+  got=$(spf_parts "$spf" | tr '\n' ' ')
+  [ "$got" = "ip4:103.150.48.77 ip4:103.150.48.4 ip4:103.150.48.93 ip4:103.150.48.11 " ] || { echo "FAIL: spf_parts +qualifiers (got: $got)"; fail=1; }
+  [ "$(spf_parts 'v=spf1 ip4:1.2.3.0/24 ~include:_spf.google.com -ip4:9.9.9.9 ?redirect=x.example.com' | tr '\n' ' ')" = "ip4:1.2.3.0/24 inc:_spf.google.com ip4:9.9.9.9 inc:x.example.com " ] || { echo "FAIL: spf_parts mixed qualifiers"; fail=1; }
+  [ "$(spf_parts 'v=spf1 mx -all')" = "" ] || { echo "FAIL: spf_parts mechanisms without addresses"; fail=1; }
+  # (1b) footprint_rows must keep the LAST (here: only) TXT record -- v1.1.0 silently dropped it
+  if have jq; then
+    local fj; fj=$(mktemp)
+    printf '%s\n' '{"host":"united.com.bd","a":["172.104.35.212"],"mx":["filter.united.com.bd"],"ns":["dns1.sambd.net","dns2.sambd.net"],"txt":["v=spf1 +mx +ip4:103.150.48.77 +ip4:103.150.48.4 +ip4:103.150.48.93 +ip4:103.150.48.11 ~all"]}' > "$fj"
+    got=$(RATE=1000 footprint_rows "$fj" 2>/dev/null | cut -f5)
+    [ "$got" = "103.150.48.77,103.150.48.4,103.150.48.93,103.150.48.11" ] || { echo "FAIL: footprint_rows single-TXT SPF (got: $got)"; fail=1; }
+    rm -f "$fj"
+  fi
+  # (2) registry range -> CIDR cover (APNIC inetnum 103.150.48.0 - 103.150.49.255 is one /23)
+  [ "$(range_to_cidrs 103.150.48.0 103.150.49.255)" = "103.150.48.0/23" ] || { echo "FAIL: range_to_cidrs /23"; fail=1; }
+  [ "$(range_to_cidrs 10.0.0.1 10.0.0.6 | tr '\n' ' ')" = "10.0.0.1/32 10.0.0.2/31 10.0.0.4/31 10.0.0.6/32 " ] || { echo "FAIL: range_to_cidrs uneven"; fail=1; }
+  [ "$(range_to_cidrs 192.0.2.5 192.0.2.5)" = "192.0.2.5/32" ] || { echo "FAIL: range_to_cidrs single"; fail=1; }
+  range_to_cidrs 10.0.0.9 10.0.0.1 >/dev/null && { echo "FAIL: range_to_cidrs reversed range"; fail=1; }
+  # (3) the BD alias matches the APNIC org-name spelling seen in WHOIS ("CO" upper-case, no dot)
+  COMPANY="United Group"; ALIASES=("United Enterprises")
+  org_matches_company "United Enterprises & CO Ltd." || { echo "FAIL: alias vs APNIC org-name spelling"; fail=1; }
+  # (4) GitHub gate: popular sites out, company-token / seed-root hosts in
+  build_name_tokens; SEED_HINT="united.com.bd"
+  github_gated bloomberg.com && { echo "FAIL: github gate let bloomberg.com through"; fail=1; }
+  github_gated mail.united.com.bd || { echo "FAIL: github gate dropped a seed-root host"; fail=1; }
+  github_gated portal.unitedgroup.rs || { echo "FAIL: github gate dropped a name-token host"; fail=1; }
+  [ "$(shared_platform_of x--y.us-central1.hosted.app)" = "firebase" ] || { echo "FAIL: hosted.app platform"; fail=1; }
+  SEED_HINT=""; COMPANY="Example Corp"; ALIASES=(); NAME_TOKENS=" "
   # github host filter (PSL-less heuristic so the test is machine-independent)
   COMPANY="United Group"; ALIASES=(); build_name_tokens
   local h

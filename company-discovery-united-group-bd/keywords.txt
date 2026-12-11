@@ -1,4 +1,3 @@
 enterprises
 unitedenterprises
-unitedenterprisescoltd
 unitedgroup

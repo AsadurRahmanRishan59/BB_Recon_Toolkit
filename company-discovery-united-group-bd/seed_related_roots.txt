@@ -1,1 +1,0 @@
-sambd.net	seed=united.com.bd;via=ns-mx

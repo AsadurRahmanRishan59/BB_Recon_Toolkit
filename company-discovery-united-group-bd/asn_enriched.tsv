@@ -1,2 +1,3 @@
 asn	holder	cc	registry	org_handle	contact_email_domains	prefixes	provider	reason
-AS134178	IRT-UGL-AU	AU	whois.apnic.net	ORG-UGL3-AP	cimic.com.au,ugllimited.com	0	-	name=no;country=MISMATCH(AU!=BD);email_in_verified=no
+AS134178	United Group Limited	AU	whois.apnic.net	ORG-UGL3-AP	cimic.com.au,ugllimited.com	0	-	name=no;country=MISMATCH(AU!=BD);email_in_verified=no
+AS140546	United Enterprises & CO Ltd.	BD	whois.apnic.net	ORG-UECL1-AP	united.com.bd	1	-	name=yes;country=ok;email_in_verified=yes

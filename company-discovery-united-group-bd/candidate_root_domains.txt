@@ -1,5 +1,4 @@
 10010.com
-2008.by
 advisor-network.com
 advocatelearning.com
 allaboutnews.com
@@ -7,7 +6,6 @@ alsuroor.com
 aquatechpools.com
 aquatechsociety.com
 aquaticsavings.com
-archive.org
 ashford.com
 audi-services.co.uk
 audi.co.uk
@@ -23,18 +21,15 @@ axxispetro.com
 bdweek.com
 bledsoebrace.com
 bledsoeonlineorders.com
-bloomberg.com
 borrowsmartanalysis.com
 brandsunitedgroup.com.au
 bugportal.com.au
-business.com
 buytruckstuff.com
 caretracker.com
 carotek.com
 carrara-me.com
 cert-manager.com
 club-seat.co.uk
-cnn.com
 cnwl.ac.uk
 contexolearning.com
 corecrew.com
@@ -62,7 +57,6 @@ ergonomicofficechairs.com
 eview.com
 exantebank.com
 exantebankhsa.com
-final.in
 fundamentallyfleet.co.uk
 futureinsightslive.com
 futureofwebapps.com
@@ -75,11 +69,9 @@ homecarecoders.org
 homehealthinteractive.com
 hospitalbenchmarks.com
 iawatch.com
-iloveqatar.net
 in-the-lead.com
 insiderlearningnetwork.com
 instantocean.com
-itc.cn
 izhavto.ru
 lakesideseat.co.uk
 lbh.an
@@ -100,7 +92,6 @@ mycollegesuites.com
 myoptumhealth.com
 myuhc.com
 navx.com
-opcfoundation.org
 opisfuelpricetools.com
 opisnet.com
 opisticker.com
@@ -128,7 +119,6 @@ rf-rio.com
 rf-rio.de
 ringfoto.de
 sadeemgroup.com
-sambd.net
 sarhq.com
 saversdailyadvantage.com
 savings-central.com
@@ -143,7 +133,6 @@ simplyminenow.com
 skoda.co.uk
 skodalocalbusinessecomms.co.uk
 skodasimplygrow.co.uk
-sohu.com
 source4womencommunity.com
 taiunited.com.hk
 tetra-fish.com
@@ -157,7 +146,6 @@ travelsavingsplan.com
 travelsavingsspot.com
 truecare.net
 tufg.com.hk
-twitter.com
 uagohio.com
 uaig.net
 uat-newloansite.com
@@ -195,7 +183,6 @@ umgecomm.net
 umgservice.com
 unifier.com.au
 united-gs.com
-united-health-group-ops6r--united-health-group-ops6r.us-central1.hosted.app
 united.com.bd
 united.group
 unitedaquagroup.com
@@ -259,7 +246,6 @@ vwg.co.uk
 vwgcoreportal.co.uk
 vwgukperformance.co.uk
 vwpc-services.co.uk
-washingtonpost.com
 websphereusergroup.org
 westfieldseat.co.uk
 whooradio.com
@@ -267,5 +253,4 @@ wildixin.com
 wisinsidertraining.com
 wispubs.com
 wo.cn
-workersforworkers.org
 yourtechexperts.com

@@ -1,2 +1,2 @@
 domain	ns	mx	spf_includes	spf_ip	txt_tokens	cname_classes
-united.com.bd	other:sambd.net	self	-	-	-	-
+united.com.bd	other:sambd.net	self	-	103.150.48.77,103.150.48.4,103.150.48.93,103.150.48.11	-	-

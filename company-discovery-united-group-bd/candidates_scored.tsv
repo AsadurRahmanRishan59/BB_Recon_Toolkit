@@ -1,6 +1,5 @@
 root	sources	n_names	last_seen	stale	token_in_label	cc_tld	cc_match
 10010.com	crt.sh	2	2015-05-23T23:59:59	yes	no	-	-
-2008.by	github	1	-	no	no	BY	no
 advisor-network.com	crt.sh	1	2014-11-14T16:18:47	yes	no	-	-
 advocatelearning.com	crt.sh	1	2017-04-07T12:00:00	yes	no	-	-
 allaboutnews.com	crt.sh	1	2019-04-25T12:00:00	yes	no	-	-
@@ -8,7 +7,6 @@ alsuroor.com	crt.sh	1	2025-10-01T06:39:29	no	no	-	-
 aquatechpools.com	crt.sh	3	2022-05-25T12:00:00	yes	no	-	-
 aquatechsociety.com	crt.sh	1	2020-03-26T12:00:00	yes	no	-	-
 aquaticsavings.com	crt.sh	1	2014-01-16T23:59:59	yes	no	-	-
-archive.org	github	1	-	no	no	-	-
 ashford.com	crt.sh	1	2021-06-13T12:00:00	yes	no	-	-
 audi-services.co.uk	crt.sh	1	2026-11-14T23:59:59	no	no	GB	no
 audi.co.uk	crt.sh	4	2027-05-02T23:59:59	no	no	GB	no
@@ -24,18 +22,15 @@ axxispetro.com	crt.sh	3	2017-11-21T12:00:00	yes	no	-	-
 bdweek.com	crt.sh	1	2016-05-11T12:00:00	yes	no	-	-
 bledsoebrace.com	crt.sh	1	2015-04-21T12:00:00	yes	no	-	-
 bledsoeonlineorders.com	crt.sh	1	2016-03-09T12:00:00	yes	no	-	-
-bloomberg.com	github	1	-	no	no	-	-
 borrowsmartanalysis.com	crt.sh	1	2018-03-21T12:00:00	yes	no	-	-
 brandsunitedgroup.com.au	crt.sh	1	2013-03-14T10:10:59	yes	yes	AU	no
 bugportal.com.au	crt.sh	1	2013-04-06T09:27:53	yes	no	AU	no
-business.com	github	1	-	no	no	-	-
 buytruckstuff.com	crt.sh	1	2013-11-02T22:00:39	yes	no	-	-
 caretracker.com	crt.sh	5	2012-05-01T23:59:59	yes	no	-	-
 carotek.com	crt.sh	1	2022-11-15T23:59:59	yes	no	-	-
 carrara-me.com	crt.sh	1	2027-01-22T23:59:59	no	no	-	-
 cert-manager.com	crt.sh	1	2024-07-27T23:59:59	yes	no	-	-
 club-seat.co.uk	crt.sh	1	2012-10-30T23:59:59	yes	no	GB	no
-cnn.com	github	1	-	no	no	-	-
 cnwl.ac.uk	crt.sh	14	2025-10-09T23:59:59	no	no	GB	no
 contexolearning.com	crt.sh	1	2017-02-16T12:00:00	yes	no	-	-
 corecrew.com	crt.sh	1	2025-01-30T23:59:59	no	no	-	-
@@ -63,7 +58,6 @@ ergonomicofficechairs.com	crt.sh	1	2014-08-29T19:49:53	yes	no	-	-
 eview.com	crt.sh	1	2016-05-11T12:00:00	yes	no	-	-
 exantebank.com	crt.sh	1	2004-07-08T23:59:59	yes	no	-	-
 exantebankhsa.com	crt.sh	1	2008-06-06T23:59:59	yes	no	-	-
-final.in	github	1	-	no	no	IN	no
 fundamentallyfleet.co.uk	crt.sh	1	2008-06-11T23:59:59	yes	no	GB	no
 futureinsightslive.com	crt.sh	1	2017-07-12T12:00:00	yes	no	-	-
 futureofwebapps.com	crt.sh	1	2017-07-12T12:00:00	yes	no	-	-
@@ -76,11 +70,9 @@ homecarecoders.org	crt.sh	1	2011-10-03T23:59:59	yes	no	-	-
 homehealthinteractive.com	crt.sh	1	2010-11-03T23:59:59	yes	no	-	-
 hospitalbenchmarks.com	crt.sh	1	2012-02-14T23:59:59	yes	no	-	-
 iawatch.com	crt.sh	1	2017-08-09T12:00:00	yes	no	-	-
-iloveqatar.net	github	2	-	no	no	-	-
 in-the-lead.com	crt.sh	1	2019-01-04T12:00:00	yes	no	-	-
 insiderlearningnetwork.com	crt.sh	1	2013-10-28T23:59:59	yes	no	-	-
 instantocean.com	crt.sh	1	2014-06-12T23:59:59	yes	no	-	-
-itc.cn	github	2	-	no	no	CN	no
 izhavto.ru	crt.sh	1	2018-04-07T23:59:59	yes	no	RU	no
 lakesideseat.co.uk	crt.sh	1	2021-05-05T12:00:00	yes	no	GB	no
 lbh.an	crt.sh	1	2011-12-14T23:59:59	yes	no	AN	no
@@ -101,7 +93,6 @@ mycollegesuites.com	crt.sh	1	2011-04-05T23:59:59	yes	no	-	-
 myoptumhealth.com	crt.sh	2	2012-04-21T23:59:59	yes	no	-	-
 myuhc.com	crt.sh	1	2013-09-01T23:59:59	yes	no	-	-
 navx.com	crt.sh	1	2017-11-22T12:00:00	yes	no	-	-
-opcfoundation.org	github	1	-	no	no	-	-
 opisfuelpricetools.com	crt.sh	1	2013-09-10T23:59:59	yes	no	-	-
 opisnet.com	crt.sh	3	2017-05-31T12:00:00	yes	no	-	-
 opisticker.com	crt.sh	3	2017-08-18T12:00:00	yes	no	-	-
@@ -129,7 +120,6 @@ rf-rio.com	crt.sh	1	2022-07-26T23:59:59	yes	no	-	-
 rf-rio.de	crt.sh	1	2022-08-02T23:59:59	yes	no	DE	no
 ringfoto.de	crt.sh	1	2022-09-08T23:59:59	yes	no	DE	no
 sadeemgroup.com	crt.sh	2	2022-07-03T23:59:59	yes	no	-	-
-sambd.net	seed-pivot	1	-	no	no	-	-
 sarhq.com	crt.sh	1	2026-04-09T23:59:59	no	no	-	-
 saversdailyadvantage.com	crt.sh	3	2015-06-22T19:55:35	yes	no	-	-
 savings-central.com	crt.sh	3	2017-10-27T14:58:41	yes	no	-	-
@@ -144,7 +134,6 @@ simplyminenow.com	crt.sh	1	2017-05-22T22:44:57	yes	no	-	-
 skoda.co.uk	crt.sh	5	2027-01-16T23:59:59	no	no	GB	no
 skodalocalbusinessecomms.co.uk	crt.sh	1	2018-08-16T23:59:59	yes	no	GB	no
 skodasimplygrow.co.uk	crt.sh	1	2018-02-03T23:59:59	yes	no	GB	no
-sohu.com	github	1	-	no	no	-	-
 source4womencommunity.com	crt.sh	1	2012-05-19T23:59:59	yes	no	-	-
 taiunited.com.hk	crt.sh	3	2019-01-18T23:59:59	yes	yes	HK	no
 tetra-fish.com	crt.sh	2	2019-06-14T23:59:59	yes	no	-	-
@@ -158,7 +147,6 @@ travelsavingsplan.com	crt.sh	1	2013-05-24T15:08:34	yes	no	-	-
 travelsavingsspot.com	crt.sh	2	2018-02-23T14:19:15	yes	no	-	-
 truecare.net	crt.sh	1	2011-04-20T14:27:55	yes	no	-	-
 tufg.com.hk	crt.sh	1	2018-01-18T23:59:59	yes	no	HK	no
-twitter.com	github	1	-	no	no	-	-
 uagohio.com	crt.sh	1	2020-04-09T23:59:59	yes	no	-	-
 uaig.net	crt.sh	3	2020-06-10T12:00:00	yes	no	-	-
 uat-newloansite.com	crt.sh	1	2019-06-11T12:00:00	yes	no	-	-
@@ -196,8 +184,7 @@ umgecomm.net	crt.sh	1	2010-02-13T23:59:59	yes	no	-	-
 umgservice.com	crt.sh	1	2013-11-05T21:53:37	yes	no	-	-
 unifier.com.au	crt.sh	1	2012-08-17T23:59:59	yes	no	AU	no
 united-gs.com	crt.sh	3	2026-07-21T23:59:59	no	yes	-	-
-united-health-group-ops6r--united-health-group-ops6r.us-central1.hosted.app	crt.sh	1	2025-10-29T08:54:49	no	yes	-	-
-united.com.bd	seed_tls,seed,from-file	2	-	no	yes	BD	yes
+united.com.bd	pivot_chaos,seed_tls,seed,from-file	28	-	no	yes	BD	yes
 united.group	crt.sh	1	2021-08-26T23:59:59	yes	yes	-	-
 unitedaquagroup.com	crt.sh	3	2022-05-01T23:59:59	yes	yes	-	-
 unitedcaregroup.com	crt.sh	1	2008-05-24T23:59:59	yes	yes	-	-
@@ -260,7 +247,6 @@ vwg.co.uk	crt.sh	4	2027-04-23T23:59:59	no	no	GB	no
 vwgcoreportal.co.uk	crt.sh	1	2018-10-13T23:59:59	yes	no	GB	no
 vwgukperformance.co.uk	crt.sh	1	2021-03-12T12:00:00	yes	no	GB	no
 vwpc-services.co.uk	crt.sh	1	2023-04-09T23:59:59	yes	no	GB	no
-washingtonpost.com	github	1	-	no	no	-	-
 websphereusergroup.org	crt.sh	1	2016-11-09T12:00:00	yes	no	-	-
 westfieldseat.co.uk	crt.sh	1	2021-05-05T12:00:00	yes	no	GB	no
 whooradio.com	crt.sh	1	2013-12-27T23:59:59	yes	no	-	-
@@ -268,5 +254,4 @@ wildixin.com	crt.sh	2	2026-10-27T05:35:11	no	no	-	-
 wisinsidertraining.com	crt.sh	1	2016-09-22T12:00:00	yes	no	-	-
 wispubs.com	crt.sh	8	2018-05-24T12:00:00	yes	no	-	-
 wo.cn	crt.sh	1	2026-07-25T23:59:59	no	no	CN	no
-workersforworkers.org	github	2	-	no	no	-	-
 yourtechexperts.com	crt.sh	1	2012-06-04T22:10:23	yes	no	-	-

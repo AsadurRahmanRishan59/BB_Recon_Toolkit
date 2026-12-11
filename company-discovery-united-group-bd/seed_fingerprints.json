@@ -1,6 +1,6 @@
 {
   "company": "United Group",
-  "generated": "2026-12-10T08:08:13Z",
+  "generated": "2026-12-10T21:42:45Z",
   "seeds": [
     {
       "root": "united.com.bd",
@@ -19,9 +19,6 @@
         ]
       },
       "ip": "172.104.35.212",
-      "asn": "AS63949",
-      "asn_cc": "US",
-      "provider_class": "hosting:linode",
       "dns": {
         "host": "united.com.bd",
         "ttl": 14400,
@@ -48,13 +45,13 @@
         "all": [
           "united.com.bd.\t14400\tIN\tA\t172.104.35.212",
           "united.com.bd.\t14400\tIN\tTXT\t\"v=spf1 +mx +ip4:103.150.48.77 +ip4:103.150.48.4 +ip4:103.150.48.93 +ip4:103.150.48.11 ~all\"",
-          "united.com.bd.\t14400\tIN\tMX\t0 filter.united.com.bd.",
+          "united.com.bd.\t7388\tIN\tMX\t0 filter.united.com.bd.",
           "united.com.bd.\t43200\tIN\tNS\tdns1.sambd.net.",
           "united.com.bd.\t43200\tIN\tNS\tdns2.sambd.net."
         ],
         "status_code": "NOERROR",
-        "timestamp": "2026-12-10T14:08:04.701381511+06:00",
-        "query-time": "4.593s"
+        "timestamp": "2026-12-11T03:42:33.891149558+06:00",
+        "query-time": "1.006s"
       }
     }
   ],
